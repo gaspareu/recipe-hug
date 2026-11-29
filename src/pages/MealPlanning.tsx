@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, CalendarDays, X, Utensils, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, CalendarDays, X, Utensils, Plus, Sun, MoonStar } from 'lucide-react';
 import { format, startOfWeek, addDays, addWeeks, subWeeks, isSameDay } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -22,9 +22,9 @@ import { GroceryListSheet } from '@/components/meal-planning/GroceryListSheet';
 import { toast } from '@/components/ui/sonner';
 
 const MEAL_TYPES = [
-  { key: 'breakfast', label: 'Petit-déj', icon: '☀️' },
-  { key: 'lunch', label: 'Déjeuner', icon: '🍽️' },
-  { key: 'dinner', label: 'Dîner', icon: '🌙' },
+  { key: 'breakfast', label: 'Petit-déj', icon: Sun },
+  { key: 'lunch', label: 'Déjeuner', icon: Utensils },
+  { key: 'dinner', label: 'Dîner', icon: MoonStar },
 ] as const;
 
 const DAY_NAMES = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
@@ -193,7 +193,7 @@ export default function MealPlanning() {
     <div className="min-h-[100dvh] bg-background flex flex-col pt-[env(safe-area-inset-top)]">
       {/* Header */}
       <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-xs border-b border-border">
-        <div className="container max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div className="container max-w-4xl mx-auto px-4 py-3 sm:px-6 flex items-center justify-between">
           <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Retour" className="h-11 w-11">
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -218,9 +218,9 @@ export default function MealPlanning() {
           <Button variant="ghost" size="icon" onClick={() => setCurrentDate(d => subWeeks(d, 1))} aria-label="Semaine précédente" className="h-11 w-11">
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-            <CalendarDays className="h-4 w-4 text-muted-foreground" />
-            <span>
+          <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-1 text-sm font-medium text-foreground">
+            <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="text-center text-xs sm:text-sm">
               {format(weekDays[0], 'd MMM', { locale: fr })} — {format(weekDays[6], 'd MMM yyyy', { locale: fr })}
             </span>
           </div>
@@ -269,13 +269,14 @@ export default function MealPlanning() {
 
                     <div className="space-y-1.5">
                       {dayMeals.map(({ key, label, icon, meal }) => {
+                        const MealIcon = icon;
                         if (isLoading) return <Skeleton key={key} className="h-11" />;
                         if (meal) {
                           const title = meal.recipe_title || (meal.composition_id ? compositionsMap.get(meal.composition_id)?.title : null) || meal.custom_meal || 'Repas';
                           return (
                             <div key={key} className="flex min-h-11 items-center justify-between gap-2 group">
                               <div className="flex items-center gap-2 min-w-0 flex-1">
-                                <span aria-hidden="true" className="text-xs shrink-0">{icon}</span>
+                                <MealIcon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                                 <span className="text-xs text-muted-foreground shrink-0 w-14">{label}</span>
                                 {meal.recipe_id ? (
                                   <Link to={`/recipes/${meal.recipe_id}`} className="min-w-0 flex-1 min-h-11 flex items-center text-sm text-primary font-medium hover:underline focus-visible:underline rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
@@ -305,7 +306,7 @@ export default function MealPlanning() {
                             aria-label={`Ajouter ${label} le ${DAY_NAMES[dayIndex]} ${format(day, 'd MMM', { locale: fr })}`}
                             className="flex min-h-11 items-center gap-2 w-full text-left group/add rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            <span aria-hidden="true" className="text-xs shrink-0 opacity-40">{icon}</span>
+                            <MealIcon className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
                             <span className="text-xs text-muted-foreground shrink-0 w-14">{label}</span>
                             <span className="flex items-center gap-1 text-xs text-primary group-hover/add:underline transition-colors">
                               <Plus className="h-3 w-3" />
@@ -332,7 +333,7 @@ export default function MealPlanning() {
               {addingMeal && (() => {
                 const mt = MEAL_TYPES.find(m => m.key === addingMeal.mealType);
                 const day = weekDays[addingMeal.dayIndex];
-                return `${mt?.icon} ${mt?.label} — ${DAY_NAMES[addingMeal.dayIndex]} ${format(day, 'd MMM', { locale: fr })}`;
+                return `${mt?.label} — ${DAY_NAMES[addingMeal.dayIndex]} ${format(day, 'd MMM', { locale: fr })}`;
               })()}
             </DialogTitle>
           </DialogHeader>

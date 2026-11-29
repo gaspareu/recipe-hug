@@ -244,6 +244,10 @@ All colors MUST be HSL.
 
     --radius: 0.5rem;
 
+    /* Profondeur partagée, douce au repos et lisible à l'interaction. */
+    --shadow-card: 0 1px 2px hsl(96 20% 18% / 0.08), 0 5px 18px hsl(96 20% 18% / 0.045);
+    --shadow-elevated: 0 8px 24px hsl(96 20% 18% / 0.14), 0 2px 6px hsl(96 20% 18% / 0.08);
+
     /* Courbes d'easing partagées (transitions de page, morph, micro-interactions) */
     --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
     --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
@@ -302,6 +306,9 @@ All colors MUST be HSL.
     --sidebar-accent-foreground: 45 30% 92%;
     --sidebar-border: 120 8% 20%;
     --sidebar-ring: 96 35% 55%;
+
+    --shadow-card: 0 1px 2px hsl(0 0% 0% / 0.28), 0 5px 18px hsl(0 0% 0% / 0.2);
+    --shadow-elevated: 0 8px 24px hsl(0 0% 0% / 0.42), 0 2px 6px hsl(0 0% 0% / 0.24);
   }
 }
 
@@ -324,10 +331,23 @@ All colors MUST be HSL.
     @apply bg-background text-foreground font-crimson;
     min-height: 100dvh;
     min-height: -webkit-fill-available;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, h4, h5, h6 {
     @apply font-solitreo;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
