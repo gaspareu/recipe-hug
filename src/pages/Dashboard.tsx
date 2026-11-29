@@ -118,16 +118,16 @@ export default function Dashboard() {
         {...swipeHandlers}
         style={swipeStyle}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-solitreo font-bold text-foreground">Le Livre</h1>
+            <h1 className="text-2xl font-solitreo font-bold text-foreground sm:text-3xl">Le Livre</h1>
             <p className="text-muted-foreground">
               Préparations, plats et menus à composer
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:items-center">
             {showRecipes && <Select value={sortBy} onValueChange={v => setParam('tri', v, 'recent')}>
-              <SelectTrigger aria-label="Trier les recettes" aria-describedby={sortValueId} className="w-auto text-sm h-11">
+              <SelectTrigger aria-label="Trier les recettes" aria-describedby={sortValueId} className="h-11 w-full text-sm sm:w-auto">
                 <SelectValue id={sortValueId} />
               </SelectTrigger>
               <SelectContent>

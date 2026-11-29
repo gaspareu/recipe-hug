@@ -23,7 +23,7 @@ interface ImageGalleryProps {
 
 export function ImageGallery({ items, onOpen, onToggleFavorite, isTogglingFavorite }: ImageGalleryProps) {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       {items.map((item) => (
         <AnimatedImage
           key={item.id}
@@ -146,7 +146,7 @@ function AnimatedImage({
       style={{ touchAction: 'manipulation' }}
       className="group block focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xl"
     >
-      <div className="relative overflow-hidden rounded-xl bg-muted shadow-sm transition-shadow duration-300 group-hover:shadow-lg">
+      <div className="relative overflow-hidden rounded-xl bg-muted shadow-[var(--shadow-card)] transition-[transform,box-shadow] duration-200 motion-reduce:transition-none sm:group-hover:-translate-y-1 sm:group-hover:shadow-[var(--shadow-elevated)]">
         <AspectRatio ratio={1}>
           <img
             src={imgSrc}
@@ -196,7 +196,7 @@ function AnimatedImage({
               onClick={handleFavoriteClick}
               disabled={isTogglingFavorite}
               aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-              className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/30 backdrop-blur-sm transition-colors hover:bg-black/50"
+              className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm transition-colors hover:bg-black/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Heart
                 className={cn(

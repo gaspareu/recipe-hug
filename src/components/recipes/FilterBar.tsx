@@ -45,10 +45,10 @@ export function FilterBar({
       <div className="relative">
         <Label htmlFor="recipe-search" className="sr-only">Rechercher une recette</Label>
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input id="recipe-search" placeholder="Rechercher une recette..." value={search} onChange={e => onSearchChange(e.target.value)} className="h-11 pl-9" />
+        <Input id="recipe-search" placeholder="Rechercher une recette..." value={search} onChange={e => onSearchChange(e.target.value)} className="h-11 pl-9 text-base sm:text-sm" />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Select value={statusFilter} onValueChange={v => onStatusFilterChange(v as RecipeStatus | 'all')}>
           <SelectTrigger aria-label="Filtrer par statut" aria-describedby={statusValueId} className="flex-1 min-w-0 h-11">
             <Filter className="mr-1.5 h-4 w-4 shrink-0" />
