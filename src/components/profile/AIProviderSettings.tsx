@@ -19,7 +19,7 @@ import { ProviderCard } from './ai-provider/ProviderCard';
 import { AgentConfigRow } from './ai-provider/AgentConfigRow';
 
 export function AIProviderSettings() {
-  const { settings, isLoading, updateSettings, validateApiKey, hasApiKeyForProvider, getMaskedKeyForProvider } = useAISettings();
+  const { settings, hasUpdatedModels, isLoading, updateSettings, validateApiKey, hasApiKeyForProvider, getMaskedKeyForProvider } = useAISettings();
 
   const [selectedProvider, setSelectedProvider] = useState<AIProvider>('anthropic');
   const [providerApiKeys, setProviderApiKeys] = useState<ProviderApiKeys>({});
@@ -242,6 +242,11 @@ export function AIProviderSettings() {
 
   return (
     <div className="space-y-6">
+      {hasUpdatedModels && (
+        <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground" role="status">
+          Certains modèles enregistrés arrivent en fin de vie ou ont déjà été retirés. Les réglages affichent leurs remplaçants chez le même fournisseur quand ils sont compatibles.
+        </p>
+      )}
       <Tabs defaultValue="global" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="global" className="flex-1">

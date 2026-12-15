@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 
+import { GEMINI_TEXT_REPLACEMENT, OPENAI_IMAGE_MODEL, OPENAI_TEXT_MODEL, resolveSavedModel } from '../../supabase/functions/_shared/ai-model-replacements.ts';
 import type { Json } from '@/integrations/supabase/types';
 
 export type AIProvider = 'anthropic' | 'gemini' | 'openai';
@@ -19,7 +20,7 @@ export type AgentType =
 // Per-agent configuration
 export interface AgentConfig {
   provider: AIProvider;
-  model: string;
+  model: string | null;
 }
 
 // API keys per provider. Anthropic est le fournisseur par défaut (clé côté serveur) ;
@@ -76,15 +77,12 @@ export const PROVIDER_MODELS: Record<AIProvider, ModelInfo[]> = {
     { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', capabilities: ['text', 'streaming', 'vision', 'tools'] },
     { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', capabilities: ['text', 'streaming', 'vision', 'tools'] },
     { value: 'gemini-2.5-flash-lite-preview-06-17', label: 'Gemini 2.5 Flash Lite', capabilities: ['text', 'streaming'] },
-    { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', capabilities: ['text', 'streaming', 'tools'] },
+    { value: GEMINI_TEXT_REPLACEMENT, label: 'Gemini 3.5 Flash-Lite', capabilities: ['text', 'streaming', 'vision', 'tools'] },
     { value: 'gemini-2.5-flash-image', label: 'Gemini 2.5 Flash Image', capabilities: ['image_generation'] },
   ],
   openai: [
-    { value: 'gpt-4o', label: 'GPT-4o', capabilities: ['text', 'streaming', 'vision', 'tools'] },
-    { value: 'gpt-4o-mini', label: 'GPT-4o Mini', capabilities: ['text', 'streaming', 'vision', 'tools'] },
-    { value: 'o3-mini', label: 'o3-mini', capabilities: ['text', 'streaming', 'tools'] },
-    { value: 'gpt-image-2.5-flare', label: 'GPT Image 2.5 Flare (défaut images)', capabilities: ['image_generation'] },
-    { value: 'dall-e-3', label: 'DALL·E 3', capabilities: ['image_generation'] },
+    { value: OPENAI_TEXT_MODEL, label: 'GPT-6 Luna', capabilities: ['text', 'streaming', 'vision', 'tools'] },
+    { value: OPENAI_IMAGE_MODEL, label: 'GPT Image 2.5 Flare (défaut images)', capabilities: ['image_generation'] },
   ],
 };
 
@@ -140,7 +138,7 @@ export const PROVIDER_INFO: Record<AIProvider, { name: string; description: stri
   },
   openai: {
     name: 'OpenAI',
-    description: 'API OpenAI (GPT-4o, o3, DALL·E)',
+    description: 'API OpenAI (GPT-6 Luna, GPT Image)',
     keyUrl: 'https://platform.openai.com/api-keys',
   },
 };
@@ -149,9 +147,9 @@ export function useAISettings() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const { data: settings, isLoading, error } = useQuery({
+  const { data: loadedSettings, isLoading, error } = useQuery({
     queryKey: ['ai-settings', user?.id],
-    queryFn: async (): Promise<AISettings | null> => {
+    queryFn: async (): Promise<{ settings: AISettings; hasUpdatedModels: boolean } | null> => {
       if (!user?.id) return null;
 
       // Only select non-sensitive columns — never fetch api_key or provider_api_keys to the client
@@ -165,15 +163,26 @@ export function useAISettings() {
       if (error) throw error;
       if (!data) return null;
 
+      const preferred_model = resolveSavedModel(data.provider, data.preferred_model);
+      let hasUpdatedModels = preferred_model !== data.preferred_model;
+      const savedConfigs = data.agent_configs as AISettings['agent_configs'];
+      const agent_configs = savedConfigs && Object.fromEntries(
+        Object.entries(savedConfigs).map(([agent, config]) => {
+          if (!config) return [agent, config];
+          const model = resolveSavedModel(config.provider, config.model);
+          hasUpdatedModels ||= model !== config.model;
+          return [agent, { ...config, model }];
+        }),
+      );
       return {
-        ...data,
-        provider: data.provider as AIProvider,
-        agent_configs: data.agent_configs as Partial<Record<AgentType, AgentConfig>> | null,
-        api_key: null,
-      } as AISettings;
+        hasUpdatedModels,
+        settings: { ...data, provider: data.provider as AIProvider, preferred_model, agent_configs, api_key: null },
+      };
     },
     enabled: !!user?.id,
   });
+
+  const settings = loadedSettings?.settings ?? null;
 
   // Fetch masked keys info from edge function
   const { data: maskedKeys } = useQuery({
@@ -247,6 +256,7 @@ export function useAISettings() {
 
   return {
     settings,
+    hasUpdatedModels: loadedSettings?.hasUpdatedModels ?? false,
     isLoading,
     error,
     updateSettings,

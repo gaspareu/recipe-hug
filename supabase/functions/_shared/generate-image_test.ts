@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "https://deno.land/std@0.168.0/testing/asserts.ts";
+import { assert, assertEquals, assertRejects } from "https://deno.land/std@0.168.0/testing/asserts.ts";
 import { generateImage } from "./generate-image.ts";
 import { AIConfig } from "./ai-types.ts";
 
@@ -47,28 +47,14 @@ Deno.test("generateImage (Flare): envoie une requête 16:9 sans response_format 
   }
 });
 
-Deno.test("generateImage (DALL-E 3): conserve le format de requête existant", async () => {
-  const originalFetch = globalThis.fetch;
-  let capturedBody: Record<string, unknown> = {};
-
-  globalThis.fetch = ((_input: string | URL | Request, init?: RequestInit) => {
-    capturedBody = JSON.parse(String(init?.body));
-    return Promise.resolve(new Response(JSON.stringify({ data: [{ b64_json: btoa("png-bytes") }] }), { status: 200 }));
-  }) as typeof fetch;
-
-  try {
-    const image = await generateImage({ ...FLARE_CONFIG, model: "dall-e-3" }, "photo d'un plat");
-    assertEquals(capturedBody, {
-      model: "dall-e-3",
-      prompt: "photo d'un plat",
-      n: 1,
-      size: "1792x1024",
-      response_format: "b64_json",
-    });
-    assertEquals(image.mimeType, "image/png");
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+Deno.test("generateImage (DALL-E 3): ne contacte plus l’API du modèle retiré", async () => {
+  // Aucun accès réseau autorisé dans les tests Edge : un fetch ferait échouer
+  // cette assertion par une erreur de permission plutôt que par notre garde.
+  await assertRejects(
+    () => generateImage({ ...FLARE_CONFIG, model: "dall-e-3" }, "photo d'un plat"),
+    Error,
+    "ne supporte pas la génération d'images",
+  );
 });
 
 /** Réponse Gemini factice contenant une image inline. */
