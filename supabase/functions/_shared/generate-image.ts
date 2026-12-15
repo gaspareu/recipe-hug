@@ -7,6 +7,7 @@
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.89.0";
 import { AIConfig } from "./ai-types.ts";
+import { OPENAI_IMAGE_MODEL } from "./ai-model-replacements.ts";
 
 export function buildRecipeImagePrompt(title: string, ingredients: unknown): string {
   const ingredientsList = Array.isArray(ingredients)
@@ -26,14 +27,11 @@ interface GeneratedImage {
 
 /** Appelle le fournisseur d'images et retourne les octets décodés. */
 export async function generateImage(config: AIConfig, prompt: string): Promise<GeneratedImage> {
-  if (config.provider === "openai" && (config.model === "gpt-image-2.5-flare" || config.model === "dall-e-3")) {
-    const isFlare = config.model === "gpt-image-2.5-flare";
+  if (config.provider === "openai" && config.model === OPENAI_IMAGE_MODEL) {
     const response = await fetch("https://api.openai.com/v1/images/generations", {
       method: "POST",
       headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify(isFlare
-        ? { model: config.model, prompt, n: 1, size: "1536x864", output_format: "jpeg" }
-        : { model: config.model, prompt, n: 1, size: "1792x1024", response_format: "b64_json" }),
+      body: JSON.stringify({ model: config.model, prompt, n: 1, size: "1536x864", output_format: "jpeg" }),
     });
 
     if (!response.ok) {
@@ -44,7 +42,7 @@ export async function generateImage(config: AIConfig, prompt: string): Promise<G
     const data = await response.json();
     const base64 = data.data?.[0]?.b64_json;
     if (!base64) throw new Error("No image in OpenAI response");
-    return { bytes: decodeBase64(base64), mimeType: isFlare ? "image/jpeg" : "image/png" };
+    return { bytes: decodeBase64(base64), mimeType: "image/jpeg" };
   }
 
   if (config.provider === "gemini") {

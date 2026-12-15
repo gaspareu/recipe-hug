@@ -360,3 +360,54 @@ Deno.test("transform: le texte et un tool_use successifs coexistent dans le flux
   assertEquals(content, "Je prépare ça.");
   assertEquals(JSON.parse(args), { destination: "profile" });
 });
+
+Deno.test("GPT-6 Luna: le chat envoie les outils avec reasoning_effort=none", async () => {
+  const config: AIConfig = {
+    provider: "openai",
+    model: "gpt-6-luna",
+    apiKey: "fake-key",
+    endpoint: "https://api.openai.com/v1/chat/completions",
+  };
+  const tools = [{ type: "function", function: { name: "find_recipe" } }];
+  const messages = [{ role: "user", content: "Une soupe pour ce soir ?" }];
+  const originalFetch = globalThis.fetch;
+  let captured: unknown;
+  globalThis.fetch = ((_input: string | URL | Request, init?: RequestInit) => {
+    captured = JSON.parse(String(init?.body));
+    return Promise.resolve(new Response("data: [DONE]\n\n"));
+  }) as typeof fetch;
+  try {
+    await callAIStreaming(config, messages, { tools });
+    assertEquals(captured, {
+      model: "gpt-6-luna",
+      messages,
+      stream: true,
+      reasoning_effort: "none",
+      tools,
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assertEquals(buildToolCallRequest(config, "Système", "Question", tools).body.reasoning_effort, "none");
+});
+
+Deno.test("GPT-6 Luna: conserve JSON et image sur les requêtes non streamées", () => {
+  const config: AIConfig = { provider: "openai", model: "gpt-6-luna", apiKey: "fake-key", endpoint: "" };
+  const { body } = buildSimpleRequest(config, "Renvoie du JSON", "Recette", {
+    temperature: 0.3,
+    response_format: { type: "json_object" },
+  });
+  assertEquals(body.reasoning_effort, "none");
+  assertEquals(body.temperature, undefined);
+  assertEquals(body.response_format, { type: "json_object" });
+
+  const vision = buildVisionRequest(config, "Système", "https://example.test/recipe.jpg", "Lis la recette");
+  assertEquals(vision.reasoning_effort, "none");
+  assertEquals(vision.messages, [
+    { role: "system", content: "Système" },
+    { role: "user", content: [
+      { type: "text", text: "Lis la recette" },
+      { type: "image_url", image_url: { url: "https://example.test/recipe.jpg" } },
+    ] },
+  ]);
+});

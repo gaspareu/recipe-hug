@@ -114,7 +114,7 @@ Projet : `ifpqsyyvytfpossqycpc`
 - **Modèle par défaut** : `gpt-image-2.5-flare` via `OPENAI_API_KEY` serveur, pour la génération manuelle et celle du webhook
 - **Repli des clés** : sans secret OpenAI serveur, utiliser la clé OpenAI chiffrée de l'utilisateur ; sans clé OpenAI, conserver Gemini via `GEMINI_API_KEY` serveur
 - **Endpoint OpenAI** : `https://api.openai.com/v1/images/generations` ; image JPEG 1536×864 renvoyée dans `data[0].b64_json`
-- **Choix explicites** : Gemini (`gemini-2.5-flash-image`, API native) et DALL·E 3 restent pris en charge par le module partagé
+- **Choix explicites** : Gemini (`gemini-2.5-flash-image`, API native) ou GPT Image 2.5 Flare. Une ancienne préférence DALL·E 3 est résolue vers Flare.
 - **Gemini** : clé via l'en-tête `x-goog-api-key` (jamais dans l'URL) ; réponse `candidates[0].content.parts[].inlineData`
 
 > **Attention** : le modèle `gemini-2.0-flash-exp-image-generation` n'existe plus dans l'API v1beta. Ne pas l'utiliser.
@@ -141,6 +141,8 @@ resolveAIConfig(supabase, userId, {
 Priorité : `agent_configs[agentType]` → settings globaux utilisateur → `defaultProvider`/`defaultModel` avec clé serveur.
 
 Si `defaultProvider` est omis → fallback Anthropic + `ANTHROPIC_API_KEY`.
+
+Les alias des anciens modèles sont définis dans `_shared/ai-model-replacements.ts` et partagés avec le frontend. Ils conservent le fournisseur, suivent les contrôles de clé et de capacité et ne réécrivent pas les préférences en base. Les appels Chat Completions vers GPT-6 Luna utilisent `reasoning_effort: "none"` pour les outils.
 
 ---
 
