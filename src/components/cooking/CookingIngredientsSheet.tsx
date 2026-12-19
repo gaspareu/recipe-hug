@@ -32,8 +32,8 @@ export function CookingIngredientsSheet({
 }: CookingIngredientsSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="flex max-h-[82dvh] flex-col gap-0 rounded-t-3xl p-0 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
-        <SheetHeader className="border-b border-border px-5 pb-3 pt-5 text-left">
+      <SheetContent side="bottom" className="flex max-h-[82dvh] flex-col gap-0 rounded-t-3xl p-0">
+        <SheetHeader className="border-b border-border pl-5 pr-14 pb-3 pt-5 text-left">
           <SheetTitle className="flex items-center gap-2 font-solitreo text-2xl font-normal">
             <ListChecks className="h-5 w-5 text-primary" aria-hidden="true" />
             Tous les ingrédients

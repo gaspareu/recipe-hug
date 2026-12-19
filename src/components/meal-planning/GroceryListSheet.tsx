@@ -62,8 +62,8 @@ export function GroceryListSheet({ ingredients, customMeals, hasMeals }: Grocery
           <span className="hidden sm:inline">Courses</span>
         </Button>
       </SheetTrigger>
-      <SheetContent side="bottom" className="h-[85dvh] flex flex-col rounded-t-3xl">
-        <SheetHeader className="flex-row items-center justify-between pr-8">
+      <SheetContent side="bottom" className="h-[85dvh] flex flex-col px-4 pt-3 sm:px-6">
+        <SheetHeader className="flex-row flex-wrap items-center justify-between gap-1 space-y-0 pr-10 text-left">
           <SheetTitle className="text-base">Liste de courses</SheetTitle>
           <Button variant="ghost" size="sm" onClick={copyToClipboard} className="gap-1.5 h-11">
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
@@ -76,7 +76,7 @@ export function GroceryListSheet({ ingredients, customMeals, hasMeals }: Grocery
             {aggregated.filter(item => checked.has(item.name.toLowerCase())).length} / {aggregated.length} dans le panier
           </p>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain -mx-6 px-6 pb-[env(safe-area-inset-bottom)]">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain -mx-4 px-4 pb-[env(safe-area-inset-bottom)]">
           {aggregated.length === 0 && customMeals.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">
               Aucun ingrédient à afficher pour cette semaine.

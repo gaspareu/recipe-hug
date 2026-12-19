@@ -19,6 +19,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 
+import { LoadingPreview } from '@/components/layout/RouteLoading';
+import { PageTransition } from '@/components/layout/PageTransition';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+
 const palette = [
   ['Crème', 'bg-background', 'Fond'], ['Papier', 'bg-card', 'Carte'],
   ['Forêt', 'bg-primary', 'Action'], ['Olive', 'bg-secondary', 'Alternative'],
@@ -181,6 +187,77 @@ function Controls() {
   );
 }
 
+function InteractionDemo({ dark }: { dark: boolean }) {
+  // Les portails sortent du conteneur thématisé du catalogue.
+  const theme = dark ? 'dark' : 'grimoire-light';
+  const [name, setName] = useState('Velouté de courge');
+  const [draft, setDraft] = useState(name);
+  const [view, setView] = useState<'recipe' | 'editor'>('recipe');
+  return (
+    <div className="space-y-5">
+      <Card className="space-y-4 p-5">
+        <h2 className="text-2xl">Fenêtres et confirmations</h2>
+        <p role="status" className="break-words text-muted-foreground">{name || 'Recette retirée de la démo'}</p>
+        <div className="flex flex-wrap gap-2">
+          <Dialog onOpenChange={open => { if (open) setDraft(name); }}>
+            <DialogTrigger asChild><Button>Renommer</Button></DialogTrigger>
+            <DialogContent className={theme}>
+              <DialogHeader>
+                <DialogTitle>Renommer la recette</DialogTitle>
+                <DialogDescription>Ce changement reste dans la démonstration.</DialogDescription>
+              </DialogHeader>
+              <Input aria-label="Nom de la recette" value={draft} onChange={event => setDraft(event.target.value)} />
+              <DialogFooter>
+                <DialogClose asChild><Button variant="outline">Annuler</Button></DialogClose>
+                <DialogClose asChild><Button disabled={!draft.trim()} onClick={() => setName(draft.trim())}>Enregistrer</Button></DialogClose>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+          <Sheet>
+            <SheetTrigger asChild><Button variant="outline">Voir les ingrédients</Button></SheetTrigger>
+            <SheetContent side="bottom" className={theme + ' pb-[calc(1.5rem+env(safe-area-inset-bottom))]'}>
+              <SheetHeader className="pr-10 text-left">
+                <SheetTitle>Ingrédients du velouté</SheetTitle>
+                <SheetDescription>Pour deux personnes</SheetDescription>
+              </SheetHeader>
+              <ul className="my-4 divide-y">
+                {['400 g de courge', '300 ml de bouillon', '1 c. à café de cumin'].map(item => (
+                  <li key={item} className="py-3">{item}</li>
+                ))}
+              </ul>
+              <SheetClose asChild><Button className="w-full">Terminé</Button></SheetClose>
+            </SheetContent>
+          </Sheet>
+          {name ? (
+            <AlertDialog>
+              <AlertDialogTrigger asChild><Button variant="destructive">Retirer</Button></AlertDialogTrigger>
+              <AlertDialogContent className={theme}>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Retirer cette recette ?</AlertDialogTitle>
+                  <AlertDialogDescription>Vous pourrez rétablir l’exemple après confirmation.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Annuler</AlertDialogCancel>
+                  <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    onClick={() => setName('')}>Confirmer</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          ) : <Button onClick={() => setName('Velouté de courge')}>Rétablir l’exemple</Button>}
+        </div>
+      </Card>
+      <Card className="space-y-4 p-5">
+        <h2 className="text-2xl">Chargement et transition</h2>
+        <div className="flex flex-wrap gap-2">
+          <Button aria-pressed={view === 'recipe'} variant={view === 'recipe' ? 'default' : 'outline'} onClick={() => setView('recipe')}>Fiche</Button>
+          <Button aria-pressed={view === 'editor'} variant={view === 'editor' ? 'default' : 'outline'} onClick={() => setView('editor')}>Formulaire</Button>
+        </div>
+        <PageTransition key={view} preview><LoadingPreview view={view} /></PageTransition>
+      </Card>
+    </div>
+  );
+}
+
 export default function DesignSystem() {
   const [dark, setDark] = useState(false);
   return (
@@ -203,12 +280,14 @@ export default function DesignSystem() {
               <TabsTrigger value="chef">Chef</TabsTrigger>
               <TabsTrigger value="edit">Édition</TabsTrigger>
               <TabsTrigger value="ui">Interface</TabsTrigger>
+              <TabsTrigger value="motion">Interactions</TabsTrigger>
               <TabsTrigger value="base">Styles</TabsTrigger>
             </TabsList>
             <TabsContent value="cuisine"><Kitchen /></TabsContent>
             <TabsContent value="chef"><ChefDemo /></TabsContent>
             <TabsContent value="edit"><EditorDemo /></TabsContent>
             <TabsContent value="ui"><Controls /></TabsContent>
+            <TabsContent value="motion"><InteractionDemo dark={dark} /></TabsContent>
             <TabsContent value="base" className="space-y-5">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {palette.map(([name, color, role]) => (

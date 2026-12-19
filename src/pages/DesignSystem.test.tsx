@@ -1,4 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import DesignSystem from './DesignSystem';
@@ -21,5 +22,31 @@ describe('Catalogue Grimoire', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mode sombre' }));
     expect(screen.getByRole('main')).toHaveClass('dark');
     expect(document.documentElement.className).toBe(initial);
+  });
+  it('ferme le dialogue au clavier, rend le focus et abandonne la saisie', async () => {
+    const user = userEvent.setup();
+    render(<TooltipProvider><DesignSystem /></TooltipProvider>);
+    await user.click(screen.getByRole('tab', { name: 'Interactions' }));
+    const trigger = screen.getByRole('button', { name: 'Renommer' });
+    await user.click(trigger);
+    await user.clear(screen.getByLabelText('Nom de la recette'));
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(screen.getByRole('status')).toHaveTextContent('Velouté de courge');
+  });
+
+  it('permet de fermer le panneau et d’annuler le retrait', async () => {
+    const user = userEvent.setup();
+    render(<TooltipProvider><DesignSystem /></TooltipProvider>);
+    await user.click(screen.getByRole('tab', { name: 'Interactions' }));
+    await user.click(screen.getByRole('button', { name: 'Voir les ingrédients' }));
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Ingrédients du velouté');
+    await user.click(screen.getByRole('button', { name: 'Fermer' }));
+    await user.click(screen.getByRole('button', { name: 'Retirer' }));
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Retirer cette recette ?');
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Velouté de courge');
   });
 });

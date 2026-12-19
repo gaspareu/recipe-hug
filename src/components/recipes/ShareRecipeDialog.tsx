@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Share2, Mail, Phone, Loader2 } from 'lucide-react';
+import { Share2, Mail, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -79,6 +79,7 @@ export function ShareRecipeDialog({ recipeId, open: controlledOpen, onOpenChange
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Partager la recette</DialogTitle>
+          <DialogDescription>Choisissez comment envoyer la recette.</DialogDescription>
         </DialogHeader>
         <Tabs value={tab} onValueChange={(v) => { setTab(v as 'email' | 'phone'); setValue(''); setValidationError(null); }}>
           <TabsList className="grid w-full grid-cols-2">
@@ -123,8 +124,8 @@ export function ShareRecipeDialog({ recipeId, open: controlledOpen, onOpenChange
           </TabsContent>
         </Tabs>
         <div className="flex justify-end">
-          <Button onClick={handleShare} disabled={loading || !value.trim()}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Share2 className="h-4 w-4 mr-2" />}
+          <Button onClick={handleShare} loading={loading} disabled={!value.trim()} className="w-full sm:w-auto">
+            {!loading && <Share2 aria-hidden="true" />}
             Partager
           </Button>
         </div>

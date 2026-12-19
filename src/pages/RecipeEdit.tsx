@@ -18,7 +18,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { QueryError } from '@/components/ui/query-error';
-import { Skeleton } from '@/components/ui/skeleton';
+import { RecipeLoading } from '@/components/layout/RouteLoading';
 import { IngredientEditor } from '@/components/recipes/IngredientEditor';
 import { StepsEditor } from '@/components/recipes/StepsEditor';
 import { useRecipe, useUpdateRecipe, useDeleteRecipe } from '@/hooks/useRecipes';
@@ -108,14 +108,7 @@ export default function RecipeEdit() {
   };
 
   if (isLoading) {
-    return (
-      <MainLayout>
-        <div className="max-w-2xl mx-auto space-y-6">
-          <Skeleton className="h-10 w-48" />
-          <Skeleton className="h-[400px]" />
-        </div>
-      </MainLayout>
-    );
+    return <MainLayout><RecipeLoading editing /></MainLayout>;
   }
 
   if (isError && !recipe) {

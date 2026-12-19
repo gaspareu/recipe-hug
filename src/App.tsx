@@ -45,7 +45,7 @@ const AnimatedOutlet = () => {
   }, [pathname, navigationType]);
   const element = useOutlet();
   return (
-    <Suspense fallback={<RouteLoading label="Chargement de la page…" />}>
+    <Suspense fallback={<RouteLoading label="Chargement de la page…" pathname={pathname} />}>
       <div key={pathname} className="contents">{element}</div>
     </Suspense>
   );

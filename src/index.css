@@ -340,11 +340,37 @@ All colors MUST be HSL.
   }
 }
 
+/* Le clavier iOS réduit le viewport visuel indépendamment du viewport CSS. */
+.grimoire-modal {
+  --modal-top: max(1rem, env(safe-area-inset-top));
+  --modal-bottom: max(1rem, var(--app-safe-area-bottom, env(safe-area-inset-bottom)));
+  --modal-space: calc(var(--app-vh, 100dvh) - var(--modal-top) - var(--modal-bottom));
+  top: calc(var(--app-vh-top, 0px) + var(--modal-top) + var(--modal-space) / 2);
+  max-height: var(--modal-space);
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .grimoire-tab[data-state="active"] {
+    animation: grimoire-fade 150ms var(--ease-standard);
+  }
+  .grimoire-loading {
+    animation: grimoire-fade 180ms ease-out 120ms backwards;
+  }
+}
+
+@keyframes grimoire-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

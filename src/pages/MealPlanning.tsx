@@ -8,7 +8,7 @@ import { fadeInUpVariants, fadeInUpTransition } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
 import { MealDayCard } from '@/components/meal-planning/MealDayCard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
@@ -324,6 +324,7 @@ export default function MealPlanning() {
                 return `${mt?.label} — ${DAY_NAMES[addingMeal.dayIndex]} ${format(day, 'd MMM', { locale: fr })}`;
               })()}
             </DialogTitle>
+            <DialogDescription className="sr-only">Choisissez une fiche du livre ou saisissez un repas libre.</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-1">
@@ -331,7 +332,7 @@ export default function MealPlanning() {
             <div className="space-y-2">
               <p className="text-sm font-medium text-foreground">Choisir une recette</p>
               <Input
-                className="rounded-2xl focus-visible:ring-accent"
+                className="bg-background"
                 aria-label="Rechercher une recette"
                 placeholder="Rechercher…"
                 value={recipeSearch}
@@ -393,10 +394,11 @@ export default function MealPlanning() {
 
             {/* Free text */}
             <div className="space-y-2">
-              <p className="text-sm font-medium text-foreground">Repas libre</p>
+              <label htmlFor="custom-meal" className="text-sm font-medium text-foreground">Repas libre</label>
               <Input
-                className="rounded-2xl focus-visible:ring-accent"
-                placeholder="Ex : Pasta bolognaise maison"
+                className="bg-background"
+                id="custom-meal"
+                placeholder="Ex : Pâtes à la bolognaise"
                 value={customMealText}
                 onChange={e => {
                   setCustomMealText(e.target.value);
@@ -412,7 +414,7 @@ export default function MealPlanning() {
 
           <DialogFooter>
             <Button variant="outline" onClick={closeAddDialog}>Annuler</Button>
-            <Button onClick={addMealPlanEntry} disabled={!canAdd || isAdding}>
+            <Button onClick={addMealPlanEntry} loading={isAdding} disabled={!canAdd}>
               {isAdding ? 'Ajout…' : 'Ajouter'}
             </Button>
           </DialogFooter>
