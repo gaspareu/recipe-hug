@@ -64,7 +64,7 @@ export function formatIngredient(ing: Ingredient): string {
       ? ""
       : String(ing.quantity);
   const unit = normalizeCookidooUnit(ing.unit ?? "");
-  const name = ing.name.trim();
+  const name = ing.name.trim().replace(/^\p{Lu}(?=\p{Ll})/u, (letter) => letter.toLowerCase());
   const prep = ing.preparation?.trim();
 
   let core: string;
@@ -370,11 +370,47 @@ function buildStepAnnotations(step: Step, ingredients: Ingredient[], steps: Step
   const suffix = step.tm7 ? text.lastIndexOf("\nRéglages TM7 :") : -1;
   const params = extractTextParams(step.tm7 ? text.slice(Math.max(0, suffix)) : maskManualInstructions(text));
   if (suffix >= 0 && params.position) params.position.offset += suffix;
+  // Le segment final généré est exact, même si le Varoma ou une durée
+  // figurent déjà dans la phrase avant les ingrédients.
+  if (step.tm7) {
+    const settings = formatExportSettings({ ...step.tm7, accessory: undefined });
+    if (settings && text.endsWith(settings + ".")) {
+      params.position = { offset: text.length - settings.length - 1, length: settings.length };
+    }
+  }
   const machine = step.tm7
     ? modeFromTm7(text, step.tm7, params.position) ?? ttsFromTm7(text, step.tm7, params.position)
     : null;
   const machineList = machine ? [machine] : (step.tm7 ? [] : annotationsFromText(params));
   return [...machineList, ...ingredientAnnotations(text, ingredients, steps)];
+}
+
+/** Durées explicites des gestes manuels. Les alternatives ne se cumulent pas. */
+function manualTimes(step: Step) {
+  let elapsed = 0;
+  let passive = 0;
+  const waiting = /repos|réfrigér|congél|laisser? (?:lever|pousser|tiédir|refroidir)|enfourn|cuisson|four\b|cuire/iu;
+  const clauses = step.text.split(/[.!?;]\s+|\n+|,?\s+puis\s+/iu);
+  for (const clause of clauses) {
+    const match = clause.match(/\b(\d+(?:[.,]\d+)?)(?:\s*(?:à|[-–])\s*\d+)?\s*(heures?|h|min(?:ute)?s?|sec(?:onde)?s?|s)(?=\b|\d)(?:\s*(\d{1,2})\s*(?:min(?:utes?)?)?\b)?/iu);
+    if (!match) continue;
+    const value = num(match[1]);
+    const unit = match[2].toLowerCase();
+    const seconds = Math.round(unit.startsWith("h")
+      ? value * 3600 + Number(match[3] ?? 0) * 60
+      : unit.startsWith("m") ? value * 60 : value);
+    if (!Number.isSafeInteger(seconds) || seconds > 1440 * 60) continue;
+    elapsed += seconds;
+    if (waiting.test(clause)) {
+      passive += seconds;
+    }
+  }
+  const minutes = step.duration_minutes ?? 0;
+  const stated = minutes > 0 && minutes <= 1440 ? Math.round(minutes * 60) : 0;
+  const alternatives = /idéalement|ou (?:toute )?une nuit/iu.test(step.text);
+  const total = alternatives && elapsed ? elapsed : Math.max(stated, elapsed);
+  if (waiting.test(step.text) && passive === elapsed) passive = total;
+  return { total, active: total - passive };
 }
 
 // ── Mapping principal ────────────────────────────────────────────────────────
@@ -404,18 +440,23 @@ export function mapRecipeToCookidoo(
     return { type: "STEP", text: step.text, annotations };
   });
 
-  // Temps : cuisson = somme des durées machine (tm7.seconds) ; préparation =
-  // somme des durées manuelles (duration_minutes) ; total = prépa + cuisson.
+  // Une attente manuelle allonge le total sans devenir du temps de préparation.
   let cookTime = 0;
   let prepTime = 0;
+  let totalTime = 0;
   for (const s of ordered) {
     if (s.tm7?.seconds && s.tm7.seconds > 0) {
       cookTime += Math.round(s.tm7.seconds);
+    } else if (s.manual_only) {
+      const { total, active } = manualTimes(s);
+      prepTime += active;
+      totalTime += total;
     } else if (s.duration_minutes && s.duration_minutes > 0) {
       prepTime += Math.round(s.duration_minutes * 60);
+      totalTime += Math.round(s.duration_minutes * 60);
     }
   }
-  const totalTime = prepTime + cookTime;
+  totalTime += cookTime;
 
   // Les annotations sont dérivées automatiquement → demander une revue « guided
   // cooking » côté Cookidoo (filet de sécurité tant que toutes les formes ne
