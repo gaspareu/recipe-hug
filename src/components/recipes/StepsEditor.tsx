@@ -11,7 +11,20 @@ interface StepsEditorProps {
 export function StepsEditor({ steps, onChange }: StepsEditorProps) {
   // Les indices d’édition suivent l’ordre affiché, même après un import.
   const ordered = [...steps].sort((a, b) => a.order - b.order);
-  const renumber = (items: Step[]) => onChange(items.map((step, i) => ({ ...step, order: i + 1 })));
+  const renumber = (items: Step[]) => {
+    // Les liens entre étapes parallèles utilisent les numéros de la recette.
+    const newOrders = new Map(items.map((item, index) => [item.order, index + 1]));
+    onChange(items.map((step, index) => {
+      const updated = { ...step, order: index + 1 };
+      if (step.parallel_with) {
+        updated.parallel_with = step.parallel_with.flatMap(order => {
+          const next = newOrders.get(order);
+          return next === undefined ? [] : [next];
+        });
+      }
+      return updated;
+    }));
+  };
 
   const moveStep = (index: number, offset: number) => {
     const next = [...ordered];

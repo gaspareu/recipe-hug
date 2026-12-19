@@ -297,3 +297,15 @@ it("modifie et supprime la bonne étape après un import non trié", () => {
   fireEvent.click(screen.getByRole("button", { name: "Supprimer l'étape 1" }));
   expect(onChange).toHaveBeenLastCalledWith(makeSteps("Cuire"));
 });
+
+it("conserve les liens parallèles au déplacement et retire ceux qui pointent vers une étape supprimée", () => {
+  const { onChange } = setup([
+    { order: 1, text: "Cuire" },
+    { order: 2, text: "Fouetter", parallel_with: [1, 3] },
+    { order: 3, text: "Griller" },
+  ]);
+  fireEvent.click(screen.getAllByRole("button", { name: "Descendre l'étape" })[0]);
+  expect(onChange.mock.calls[0][0][0]).toMatchObject({ text: "Fouetter", order: 1, parallel_with: [2, 3] });
+  fireEvent.click(screen.getByRole("button", { name: "Supprimer l'étape 1" }));
+  expect(onChange.mock.calls[1][0][0]).toMatchObject({ text: "Fouetter", order: 1, parallel_with: [2] });
+});
