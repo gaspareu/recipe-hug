@@ -6,7 +6,7 @@ import { fr } from 'date-fns/locale';
 import { motion, useReducedMotion } from 'framer-motion';
 import { fadeInUpVariants, fadeInUpTransition } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { MealDayCard } from '@/components/meal-planning/MealDayCard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -250,23 +250,11 @@ export default function MealPlanning() {
                   initial={reduceMotion ? false : 'initial'}
                   animate="animate"
                 >
-                  <Card
-                    className={`p-3 rounded-2xl ${isToday ? 'border-accent bg-primary/5' : ''}`}
+                  <MealDayCard
+                    day={DAY_NAMES[dayIndex]}
+                    date={format(day, 'd MMM', { locale: fr })}
+                    isToday={isToday}
                   >
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className={`text-sm font-semibold ${isToday ? 'text-primary' : 'text-foreground'}`}>
-                        {DAY_NAMES[dayIndex]}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {format(day, 'd MMM', { locale: fr })}
-                      </span>
-                      {isToday && (
-                        <span className="text-[10px] font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">
-                          Aujourd'hui
-                        </span>
-                      )}
-                    </div>
-
                     <div className="space-y-1.5">
                       {dayMeals.map(({ key, label, icon, meal }) => {
                         const MealIcon = icon;
@@ -316,7 +304,7 @@ export default function MealPlanning() {
                         );
                       })}
                     </div>
-                  </Card>
+                  </MealDayCard>
                 </motion.div>
               );
             })}

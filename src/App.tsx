@@ -65,6 +65,10 @@ const router = sentryCreateBrowserRouter([
     element: <RootLayout />,
     errorElement: <RouteError />,
     children: [
+      ...(import.meta.env.DEV ? [{
+        path: "/design-system",
+        lazy: async () => ({ Component: (await import("./pages/DesignSystem")).default }),
+      }] : []),
       { path: "/", element: <Navigate to="/home" replace /> },
       { path: "/auth", element: <PageTransition><Auth /></PageTransition> },
       {
