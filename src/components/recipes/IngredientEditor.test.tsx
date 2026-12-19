@@ -32,24 +32,8 @@ function setup(ingredients: Ingredient[], onChange = vi.fn()) {
   return { onChange };
 }
 
-/**
- * Retourne les boutons de suppression (Trash2) en excluant :
- * - le bouton "Ajouter" (possède du texte visible)
- * - les SelectTrigger shadcn (role="combobox")
- * Les boutons Trash2 sont des <button> sans aria-label ni texte visible,
- * uniquement une SVG, et leur role implicite est "button" (pas "combobox").
- */
 function getDeleteButtons(): HTMLElement[] {
-  return screen
-    .getAllByRole("button")
-    .filter(
-      (btn) =>
-        btn.querySelector("svg") !== null &&
-        !btn.getAttribute("aria-label") &&
-        !btn.textContent?.trim() &&
-        btn.getAttribute("role") !== "combobox" &&
-        btn.getAttribute("aria-autocomplete") === null,
-    );
+  return screen.getAllByRole("button", { name: /Supprimer l'ingrédient/i });
 }
 
 // ──────────────────────────────────────────────────────────
@@ -413,3 +397,9 @@ describe("IngredientEditor — placeholders", () => {
 // source (ajout d'un aria-label sur chaque SelectTrigger) pour distinguer de façon
 // fiable le trigger « unité » du trigger « catégorie ». On contourne via l'ordre
 // des combobox (triggers[0] = unité, triggers[1] = catégorie) dans les tests ci-dessus.
+
+it("affiche les unités et catégories personnalisées importées", () => {
+  setup([makeIngredient({ unit: "bouquet", category: "Herbes" })]);
+  expect(screen.getByLabelText("Unité de l'ingrédient 1")).toHaveTextContent("bouquet");
+  expect(screen.getByLabelText("Catégorie de l'ingrédient 1")).toHaveTextContent("Herbes");
+});

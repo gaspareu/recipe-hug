@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Moon, Plus, Sun } from 'lucide-react';
 import { RecipeChatCard } from '@/components/chat/RecipeChatCard';
-import type { Ingredient } from '@/types/recipe';
+import { IngredientEditor } from '@/components/recipes/IngredientEditor';
+import { StepsEditor } from '@/components/recipes/StepsEditor';
+import { CollapsibleSection } from '@/components/profile/CollapsibleSection';
+import type { Ingredient, Step } from '@/types/recipe';
 import { MealDayCard } from '@/components/meal-planning/MealDayCard';
 import { CookingStepFocus } from '@/components/cooking/CookingStepFocus';
 import { FavoriteToggle } from '@/components/recipes/FavoriteToggle';
@@ -118,6 +121,23 @@ function ChefDemo() {
   );
 }
 
+function EditorDemo() {
+  const [ingredients, setIngredients] = useState<Ingredient[]>([
+    { name: 'Ricotta', quantity: 80, unit: 'g', category: 'Produit laitier' },
+  ]);
+  const [instructions, setInstructions] = useState<Step[]>(steps);
+  return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      <CollapsibleSection title="Ingrédients" defaultOpen>
+        <IngredientEditor ingredients={ingredients} onChange={setIngredients} />
+      </CollapsibleSection>
+      <CollapsibleSection title="Étapes" defaultOpen>
+        <StepsEditor steps={instructions} onChange={setInstructions} />
+      </CollapsibleSection>
+    </div>
+  );
+}
+
 function Controls() {
   const [message, setMessage] = useState('Choisissez une action');
   const [title, setTitle] = useState('Tartines');
@@ -178,14 +198,16 @@ export default function DesignSystem() {
           <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Maison de campagne</h1>
           <p className="my-4 text-muted-foreground">Catalogue interactif · Les essais restent sur cette page.</p>
           <Tabs defaultValue="cuisine">
-            <TabsList aria-label="Catalogue" className="mb-4 grid h-auto w-full grid-cols-2 sm:flex sm:w-fit">
+            <TabsList aria-label="Catalogue" className="mb-4 flex h-auto w-full flex-wrap justify-start sm:w-fit">
               <TabsTrigger value="cuisine">Cuisine</TabsTrigger>
               <TabsTrigger value="chef">Chef</TabsTrigger>
+              <TabsTrigger value="edit">Édition</TabsTrigger>
               <TabsTrigger value="ui">Interface</TabsTrigger>
               <TabsTrigger value="base">Styles</TabsTrigger>
             </TabsList>
             <TabsContent value="cuisine"><Kitchen /></TabsContent>
             <TabsContent value="chef"><ChefDemo /></TabsContent>
+            <TabsContent value="edit"><EditorDemo /></TabsContent>
             <TabsContent value="ui"><Controls /></TabsContent>
             <TabsContent value="base" className="space-y-5">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
