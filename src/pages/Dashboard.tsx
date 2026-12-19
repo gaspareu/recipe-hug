@@ -5,12 +5,11 @@ import { MainLayout } from '@/components/layout/MainLayout';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ImageGallery } from '@/components/ui/image-gallery';
+import { ImageGallery, ImageGallerySkeleton } from '@/components/ui/image-gallery';
 import { FilterBar } from '@/components/recipes/FilterBar';
 import { FilterBadge } from '@/components/ui/filter-badge';
 import { useRecipeCards } from '@/hooks/useRecipeCards';
 import { QueryError } from '@/components/ui/query-error';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useToggleFavorite } from '@/hooks/useRecipes';
 import { useCompositions } from '@/hooks/useCompositions';
 import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
@@ -145,11 +144,11 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Sections du Livre">
+        <nav className="flex flex-wrap gap-1 py-1" aria-label="Sections du Livre">
           {([
             ['preparations', 'Préparations'], ['dishes', 'Plats'], ['menus', 'Menus'], ['unclassified', 'À classer'],
-          ] as const).map(([key, label]) => <button key={key} type="button" aria-current={section === key ? 'page' : undefined} onClick={() => setParam('section', key, 'preparations')}
-            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${section === key ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'}`}>{label}</button>)}
+          ] as const).map(([key, label]) => <Button key={key} variant={section === key ? "default" : "ghost"} type="button" aria-current={section === key ? 'page' : undefined} onClick={() => setParam('section', key, 'preparations')}
+            className="shrink-0 rounded-full px-4 font-semibold">{label}</Button>)}
         </nav>
         {(section === 'dishes' || section === 'menus') && <Button asChild variant="outline" className="min-h-11"><Link to={`/compositions/new?kind=${section === 'menus' ? 'menu' : 'dish'}`}><Plus className="mr-2 h-4 w-4" /> {section === 'menus' ? 'Créer un menu' : 'Composer un plat'}</Link></Button>}
 
@@ -204,7 +203,7 @@ export default function Dashboard() {
 
         {visibleCompositions.length > 0 && <section className="space-y-2" aria-label={section === 'menus' ? 'Menus enregistrés' : 'Plats composés'}>
           <h2 className="font-solitreo text-xl">{section === 'menus' ? 'Menus enregistrés' : 'Plats composés'}</h2>
-          <div className="grid gap-2 sm:grid-cols-2">{visibleCompositions.map(composition => <Link key={composition.id} to={`/compositions/${composition.id}`} state={{ fromBook: true }} onClick={rememberPosition} className="block rounded-2xl border border-border bg-card p-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+          <div className="grid gap-2 sm:grid-cols-2">{visibleCompositions.map(composition => <Link key={composition.id} to={`/compositions/${composition.id}`} state={{ fromBook: true }} onClick={rememberPosition} className="block rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-elevated)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             <span className="text-xs font-semibold uppercase tracking-widest text-primary">{composition.kind === 'menu' ? 'Menu' : 'Plat composé'}</span>
             <h3 className="font-solitreo text-xl">{composition.title}</h3>
             <p className="text-sm text-muted-foreground">{composition.items.length} élément{composition.items.length > 1 ? 's' : ''}</p>
@@ -217,12 +216,7 @@ export default function Dashboard() {
         {showRecipes && recipes.isError && !recipes.isFetchNextPageError && (
           <QueryError message="Impossible de charger les recettes." onRetry={() => void recipes.refetch()} retrying={recipes.isFetching} />
         )}
-        {loading && (
-          <div role="status" className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:gap-3 lg:grid-cols-4">
-            <span className="sr-only">Chargement du Livre…</span>
-            {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="aspect-square rounded-xl" />)}
-          </div>
-        )}
+        {loading && <ImageGallerySkeleton />}
         {!loading && !failed && filteredRecipes.length === 0 && visibleCompositions.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">

@@ -6,8 +6,11 @@ import DesignSystem from './DesignSystem';
 describe('Catalogue Grimoire', () => {
   it('adapte les quantités et le planning de démonstration', () => {
     render(<TooltipProvider><DesignSystem /></TooltipProvider>);
-    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une portion' }));
-    expect(screen.getByText('120 g de ricotta')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Augmenter les portions' }));
+    const ricotta = screen.getByRole('checkbox', { name: '120 g de ricotta' });
+    fireEvent.click(ricotta);
+    fireEvent.click(screen.getByRole('button', { name: 'Réduire les portions' }));
+    expect(screen.getByRole('checkbox', { name: '80 g de ricotta' })).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter au planning' }));
     expect(screen.getByText('Tartines poire, ricotta et miel', { selector: 'p' })).toBeInTheDocument();
   });

@@ -1,8 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { IngredientRow } from '@/components/recipes/IngredientRow';
 import { ShoppingCart, Copy, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { aggregateIngredients, groupByCategory, type GroceryIngredient } from '@/lib/grocery-list';
@@ -63,7 +62,7 @@ export function GroceryListSheet({ ingredients, customMeals, hasMeals }: Grocery
           <span className="hidden sm:inline">Courses</span>
         </Button>
       </SheetTrigger>
-      <SheetContent side="bottom" className="h-[85dvh] flex flex-col">
+      <SheetContent side="bottom" className="h-[85dvh] flex flex-col rounded-t-3xl">
         <SheetHeader className="flex-row items-center justify-between pr-8">
           <SheetTitle className="text-base">Liste de courses</SheetTitle>
           <Button variant="ghost" size="sm" onClick={copyToClipboard} className="gap-1.5 h-11">
@@ -72,7 +71,12 @@ export function GroceryListSheet({ ingredients, customMeals, hasMeals }: Grocery
           </Button>
         </SheetHeader>
 
-        <ScrollArea className="flex-1 -mx-6 px-6 mt-4">
+        {aggregated.length > 0 && (
+          <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm font-medium">
+            {aggregated.filter(item => checked.has(item.name.toLowerCase())).length} / {aggregated.length} dans le panier
+          </p>
+        )}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain -mx-6 px-6 pb-[env(safe-area-inset-bottom)]">
           {aggregated.length === 0 && customMeals.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">
               Aucun ingrédient à afficher pour cette semaine.
@@ -89,23 +93,10 @@ export function GroceryListSheet({ ingredients, customMeals, hasMeals }: Grocery
                       const key = item.name.toLowerCase();
                       const isChecked = checked.has(key);
                       return (
-                        <label
-                          key={key}
-                          className="flex items-center gap-3 py-1.5 px-2 rounded-lg hover:bg-muted/50 cursor-pointer transition-colors"
-                        >
-                          <Checkbox
-                            checked={isChecked}
-                            onCheckedChange={() => toggle(key)}
-                          />
-                          <span className={`text-sm flex-1 ${isChecked ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
-                            {item.name}
-                          </span>
-                          {item.quantities.length > 0 && (
-                            <span className={`text-xs shrink-0 ${isChecked ? 'text-muted-foreground/50' : 'text-muted-foreground'}`}>
-                              {item.quantities.join(' + ')}
-                            </span>
-                          )}
-                        </label>
+                        <IngredientRow key={key} variant="shopping" checked={isChecked}
+                          onToggle={() => toggle(key)} quantity={item.quantities.join(' + ')}>
+                          {item.name}
+                        </IngredientRow>
                       );
                     })}
                   </div>
@@ -131,7 +122,7 @@ export function GroceryListSheet({ ingredients, customMeals, hasMeals }: Grocery
               )}
             </div>
           )}
-        </ScrollArea>
+        </div>
       </SheetContent>
     </Sheet>
   );

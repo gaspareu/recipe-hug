@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useId } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { CheckCheck, RotateCcw } from 'lucide-react';
 import { Ingredient } from '@/types/recipe';
 import {
@@ -7,7 +7,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import { IngredientRow } from './IngredientRow';
 import {
   Tooltip,
   TooltipContent,
@@ -177,19 +177,12 @@ function IngredientItem({
   checked: boolean;
   onToggle: () => void;
 }) {
-  const id = useId();
+  const quantity = [ingredient.quantity || null, ingredient.unit || null].filter(Boolean).join(' ');
   return (
     <li>
-      <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
-        <Checkbox id={id} checked={checked} onCheckedChange={onToggle} className="mt-0.5 h-5 w-5" />
-        <span className={cn("leading-6 text-foreground", checked && "line-through text-muted-foreground")}>
-          {(ingredient.quantity || ingredient.unit) && <span className="font-medium">
-            {[ingredient.quantity || null, ingredient.unit || null].filter(Boolean).join(' ')}
-          </span>}
-          {(ingredient.quantity || ingredient.unit) ? ' ' : ''}
-          <span>{ingredient.name}</span>
-        </span>
-      </label>
+      <IngredientRow checked={checked} onToggle={onToggle} quantity={quantity}>
+        {ingredient.name}
+      </IngredientRow>
     </li>
   );
 }

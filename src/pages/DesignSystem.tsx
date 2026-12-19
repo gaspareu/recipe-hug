@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Check, Minus, Moon, Plus, Sun } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, Moon, Plus, Sun } from 'lucide-react';
+import { RecipeChatCard } from '@/components/chat/RecipeChatCard';
+import type { Ingredient } from '@/types/recipe';
 import { MealDayCard } from '@/components/meal-planning/MealDayCard';
 import { CookingStepFocus } from '@/components/cooking/CookingStepFocus';
 import { FavoriteToggle } from '@/components/recipes/FavoriteToggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
+import { IngredientRow } from '@/components/recipes/IngredientRow';
+import { ServingsControl } from '@/components/recipes/ServingsControl';
 import { Input } from '@/components/ui/input';
 import { QueryError } from '@/components/ui/query-error';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,6 +31,7 @@ const steps = [
 function Kitchen() {
   const [favorite, setFavorite] = useState(false);
   const [servings, setServings] = useState(2);
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [planned, setPlanned] = useState(false);
   const [index, setIndex] = useState(0);
   return (
@@ -38,29 +42,20 @@ function Kitchen() {
           <FavoriteToggle isFavorite={favorite} onToggle={() => setFavorite(!favorite)} />
         </div>
         <h2 className="my-3 text-3xl font-semibold">Tartines poire, ricotta et miel</h2>
-        <div className="flex items-center justify-between border-y py-2">
-          <span>Portions</span>
-          <div className="flex items-center gap-3">
-            <Button size="icon" variant="outline" aria-label="Retirer une portion" disabled={servings === 1} onClick={() => setServings(servings - 1)}><Minus /></Button>
-            <output className="w-6 text-center tabular-nums">{servings}</output>
-            <Button size="icon" variant="outline" aria-label="Ajouter une portion" disabled={servings === 12} onClick={() => setServings(servings + 1)}><Plus /></Button>
-          </div>
-        </div>
+        <ServingsControl value={servings} onChange={setServings} />
         <h3 className="mt-5 text-xl font-semibold">Ingrédients</h3>
         <ul className="my-3">
           {[
-            ['pain', servings === 1 ? '1 tranche de pain' : servings + ' tranches de pain'],
-            ['poire', servings === 1 ? '1 poire' : servings + ' poires'],
-            ['ricotta', servings * 40 + ' g de ricotta'],
-            ['miel', servings * 5 + ' g de miel'],
-          ].map(([name, label]) => (
+            ['pain', servings === 1 ? 'tranche de pain' : 'tranches de pain', String(servings)],
+            ['poire', servings === 1 ? 'poire' : 'poires', String(servings)],
+            ['ricotta', 'de ricotta', servings * 40 + ' g'],
+            ['miel', 'de miel', servings * 5 + ' g'],
+          ].map(([name, label, quantity]) => (
             <li key={name}>
-              <label className="flex min-h-11 cursor-pointer items-center gap-3">
-                <Checkbox />
-                <span className="peer-data-[state=checked]:text-muted-foreground peer-data-[state=checked]:line-through">
-                  {label}
-                </span>
-              </label>
+              <IngredientRow checked={!!checked[name]} quantity={quantity}
+                onToggle={() => setChecked(current => ({ ...current, [name]: !current[name] }))}>
+                {label}
+              </IngredientRow>
             </li>
           ))}
         </ul>
@@ -82,6 +77,43 @@ function Kitchen() {
           </div>
         </Card>
       </div>
+    </div>
+  );
+}
+
+function ChefDemo() {
+  const [basket, setBasket] = useState<Ingredient[]>([]);
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  return (
+    <div className="grid items-start gap-5 md:grid-cols-2">
+      <RecipeChatCard
+        card={{
+          status: 'proposed', isUpdate: false, title: 'Velouté de courge au cumin',
+          servings: 2, stepsCount: 3, tip: 'Faites revenir le cumin avant d’ajouter la courge.',
+          ingredients: [
+            { name: 'Courge', quantity: 400, unit: 'g' },
+            { name: 'Bouillon', quantity: 300, unit: 'ml' },
+            { name: 'Cumin', quantity: 1, unit: 'c. à café' },
+          ],
+        }}
+        onCreate={({ ingredients }) => { setBasket(ingredients); setPicked({}); }}
+        onOpenDetail={() => undefined}
+        onStartCooking={() => undefined}
+      />
+      <Card className="space-y-3 p-5">
+        <h2 className="text-2xl">Liste de courses</h2>
+        <p role="status" className="text-sm text-muted-foreground">
+          {basket.length ? basket.filter(item => picked[item.name]).length + ' / ' + basket.length + ' dans le panier'
+            : 'Choisissez les portions puis créez la recette pour remplir cette liste de démonstration.'}
+        </p>
+        {basket.map(item => (
+          <IngredientRow key={item.name} variant="shopping" checked={!!picked[item.name]}
+            quantity={item.quantity + ' ' + item.unit}
+            onToggle={() => setPicked(current => ({ ...current, [item.name]: !current[item.name] }))}>
+            {item.name}
+          </IngredientRow>
+        ))}
+      </Card>
     </div>
   );
 }
@@ -146,12 +178,14 @@ export default function DesignSystem() {
           <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Maison de campagne</h1>
           <p className="my-4 text-muted-foreground">Catalogue interactif · Les essais restent sur cette page.</p>
           <Tabs defaultValue="cuisine">
-            <TabsList aria-label="Catalogue" className="mb-4 flex h-auto w-fit flex-wrap">
+            <TabsList aria-label="Catalogue" className="mb-4 grid h-auto w-full grid-cols-2 sm:flex sm:w-fit">
               <TabsTrigger value="cuisine">Cuisine</TabsTrigger>
+              <TabsTrigger value="chef">Chef</TabsTrigger>
               <TabsTrigger value="ui">Interface</TabsTrigger>
               <TabsTrigger value="base">Styles</TabsTrigger>
             </TabsList>
             <TabsContent value="cuisine"><Kitchen /></TabsContent>
+            <TabsContent value="chef"><ChefDemo /></TabsContent>
             <TabsContent value="ui"><Controls /></TabsContent>
             <TabsContent value="base" className="space-y-5">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -268,31 +268,31 @@ export default function MealPlanning() {
                                 <span className="text-xs text-muted-foreground shrink-0 w-14">{label}</span>
                                 {meal.recipe_id ? (
                                   <Link to={`/recipes/${meal.recipe_id}`} className="min-w-0 flex-1 min-h-11 flex items-center text-sm text-primary font-medium hover:underline focus-visible:underline rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-                                    <span className="truncate">{title}</span>
+                                    <span className="line-clamp-2 [overflow-wrap:anywhere]">{title}</span>
                                   </Link>
                                 ) : meal.composition_id ? (
-                                  <Link to={`/compositions/${meal.composition_id}`} className="min-w-0 flex-1 min-h-11 flex items-center text-sm text-primary font-medium hover:underline focus-visible:underline rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"><span className="truncate">{title}</span></Link>
+                                  <Link to={`/compositions/${meal.composition_id}`} className="min-w-0 flex-1 min-h-11 flex items-center text-sm text-primary font-medium hover:underline focus-visible:underline rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"><span className="line-clamp-2 [overflow-wrap:anywhere]">{title}</span></Link>
                                 ) : (
-                                  <span className="min-w-0 truncate text-sm text-foreground">{title}</span>
+                                  <span className="min-w-0 line-clamp-2 text-sm text-foreground [overflow-wrap:anywhere]">{title}</span>
                                 )}
                               </div>
-                              <button
+                              <Button type="button" variant="ghost" size="icon"
                                 onClick={() => deleteMeal(meal.id)}
                                 aria-label={`Supprimer ${label} du ${DAY_NAMES[dayIndex]} ${format(day, 'd MMM', { locale: fr })} : ${title}`}
-                                className="h-11 w-11 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors shrink-0 rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                                className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                               >
                                 <X className="h-4 w-4" />
-                              </button>
+                              </Button>
                             </div>
                           );
                         }
 
                         return (
-                          <button
+                          <Button type="button" variant="ghost"
                             key={key}
                             onClick={() => openAddDialog(dayIndex, key)}
                             aria-label={`Ajouter ${label} le ${DAY_NAMES[dayIndex]} ${format(day, 'd MMM', { locale: fr })}`}
-                            className="flex min-h-11 items-center gap-2 w-full text-left group/add rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                            className="group/add w-full justify-start px-0 hover:bg-muted/60"
                           >
                             <MealIcon className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
                             <span className="text-xs text-muted-foreground shrink-0 w-14">{label}</span>
@@ -300,7 +300,7 @@ export default function MealPlanning() {
                               <Plus className="h-3 w-3" />
                               Ajouter
                             </span>
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
