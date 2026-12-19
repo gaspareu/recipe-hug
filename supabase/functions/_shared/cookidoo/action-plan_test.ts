@@ -526,3 +526,66 @@ Deno.test("quantité nulle : refus localisable avant le rendu, répartition posi
     [],
   );
 });
+
+Deno.test("Madeleines : geste, pesées, réglage et retrait du fouet", () => {
+  const recipe = {
+    title: "Madeleines",
+    ingredients: [
+      { name: "Œufs", quantity: 3, unit: "pièce" },
+      { name: "Sucre en poudre", quantity: 120, unit: "g" },
+      { name: "Miel", quantity: 20, unit: "g" },
+    ],
+    steps: [
+      { order: 1, text: "Fouetter les œufs avec le sucre et le miel." },
+      { order: 2, text: "Filmer la pâte.", duration_minutes: 3 },
+      { order: 3, text: "Laisser reposer au minimum 2 heures, idéalement 12 heures.", duration_minutes: 720 },
+      { order: 4, text: "Enfourner 2 minutes, puis poursuivre la cuisson 6 à 8 minutes." },
+    ],
+  };
+  const result = applyActionPlan(recipe, {
+    changes: [], notes: [], blockers: [],
+    steps: [
+      {
+        kind: "replace", source_orders: [1], source_parts: [ref(1)],
+        tm7: { mode: "emulsify", speed: "3", seconds: 150, accessory: "butterfly" },
+        uses: [0, 1, 2].map((ingredient_index) => ({ ingredient_index })),
+      },
+      {
+        kind: "transfer", source_orders: [1], source_parts: [], preparation_from: [ref(1)],
+        manual_action: "empty_bowl", tm7: null, uses: [],
+      },
+      ...[2, 3, 4].map((order) => ({
+        kind: "keep", source_orders: [order], source_parts: [ref(order)], tm7: null, uses: [],
+      })),
+    ],
+  });
+  const payload = mapRecipeToCookidoo(result.recipe);
+  const [mix, transfer] = payload.instructions;
+  assertEquals(mix.text, "Insérer le fouet. Mettre 3 œufs, 120 g de sucre en poudre et 20 g de miel dans le bol, puis émulsionner 2 min 30 s / vitesse 3.");
+  const machine = mix.annotations.find((a) => a.type === "TTS")!;
+  assertEquals(machine.data.time, 150);
+  assertEquals(mix.text.slice(machine.position.offset, machine.position.offset + machine.position.length), "2 min 30 s / vitesse 3");
+  assertEquals(mix.annotations.filter((a) => a.type === "INGREDIENT").length, 3);
+  assertEquals(transfer.text.startsWith("Retirer le fouet."), true);
+  assertEquals(payload.prepTime, 180);
+  assertEquals(payload.totalTime, 150 + 180 + 120 * 60 + 8 * 60);
+});
+
+Deno.test("Une pesée manuelle déjà écrite reste unique", () => {
+  const recipe = { ...source, steps: [
+    { order: 1, text: "Faire chauffer 2 c. à soupe de graisse dans une poêle." },
+    source.steps[1],
+  ] };
+  assertEquals(applyActionPlan(recipe, base()).recipe.steps[0].text, recipe.steps[0].text);
+});
+
+Deno.test("Repos compact et durée démesurée ne faussent pas la préparation", () => {
+  const result = mapRecipeToCookidoo({
+    title: "Test", ingredients: source.ingredients, steps: [
+      { order: 1, text: "Laisser reposer 1h30.", manual_only: true },
+      { order: 2, text: "Attendre " + "9".repeat(400) + " heures.", manual_only: true },
+    ],
+  });
+  assertEquals(result.totalTime, 5400);
+  assertEquals(result.prepTime, 0);
+});
