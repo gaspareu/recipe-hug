@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,40 +16,31 @@ interface FavoriteToggleProps {
 }
 
 export function FavoriteToggle({ isFavorite, onToggle, disabled, variant = 'default', tooltipText }: FavoriteToggleProps) {
-  const [isAnimating, setIsAnimating] = useState(false);
-
-  const handleClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    
-    // Trigger animation
-    setIsAnimating(true);
-    setTimeout(() => setIsAnimating(false), 400);
-    
-    // Call toggle
-    onToggle();
-  };
-
   const button = (
     <Button
       variant="ghost"
       size="icon"
-      onClick={handleClick}
+      type="button"
+      onClick={event => {
+        event.preventDefault();
+        event.stopPropagation();
+        onToggle();
+      }}
       disabled={disabled}
       aria-label={tooltipText || (isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris')}
       aria-pressed={isFavorite}
       className={cn(
-        'h-11 w-11 transition-all duration-200 overflow-hidden',
+        'group h-11 w-11 touch-manipulation transition-colors',
         variant === 'overlay' && 'bg-background/80 backdrop-blur-xs hover:bg-background/90 rounded-full shadow-xs'
       )}
     >
       <Heart
+        aria-hidden="true"
         className={cn(
-          'h-4 w-4 transition-all duration-200',
-          isFavorite 
-            ? 'fill-primary text-primary' 
-            : 'text-muted-foreground hover:text-primary',
-          isAnimating && 'animate-favorite-pop'
+          'h-4 w-4 transition-[transform,scale,fill,color] duration-200 motion-reduce:transition-none',
+          isFavorite
+            ? 'scale-110 fill-primary text-primary ease-[cubic-bezier(.2,1.8,.4,1)]'
+            : 'fill-transparent text-muted-foreground group-hover:text-primary',
         )}
       />
     </Button>

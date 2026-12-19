@@ -1,3 +1,5 @@
+import { BasketProgress } from '@/components/meal-planning/BasketProgress';
+import { CookingDone } from '@/components/cooking/CookingDone';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Moon, Plus, Sun } from 'lucide-react';
 import { RecipeChatCard } from '@/components/chat/RecipeChatCard';
@@ -77,13 +79,19 @@ function Kitchen() {
           <p aria-live="polite" className="text-sm">{planned ? 'Tartines poire, ricotta et miel' : 'Aucun goûter prévu'}</p>
         </MealDayCard>
         <Card className="p-5">
-          <CookingStepFocus step={steps[index]} idx={index} total={steps.length} ingredients={[]} onStartTimer={() => undefined} hasActiveTimer={false} />
-          <div className="mt-6 flex justify-between gap-2">
-            <Button variant="outline" size="icon" aria-label="Étape précédente" disabled={!index} onClick={() => setIndex(index - 1)}><ArrowLeft /></Button>
-            <Button onClick={() => setIndex((index + 1) % steps.length)}>
-              {index === steps.length - 1 ? 'Recommencer' : 'Étape suivante'} <ArrowRight />
-            </Button>
-          </div>
+          {index === steps.length ? (
+            <CookingDone recipeTitle="goûter" onRestart={() => setIndex(0)} />
+          ) : (
+            <>
+              <CookingStepFocus step={steps[index]} idx={index} total={steps.length} ingredients={[]} onStartTimer={() => undefined} hasActiveTimer={false} />
+              <div className="mt-6 flex justify-between gap-2">
+                <Button variant="outline" size="icon" aria-label="Étape précédente" disabled={!index} onClick={() => setIndex(index - 1)}><ArrowLeft /></Button>
+                <Button onClick={() => setIndex(index + 1)}>
+                  {index === steps.length - 1 ? 'Terminer' : 'Étape suivante'} <ArrowRight />
+                </Button>
+              </div>
+            </>
+          )}
         </Card>
       </div>
     </div>
@@ -111,10 +119,13 @@ function ChefDemo() {
       />
       <Card className="space-y-3 p-5">
         <h2 className="text-2xl">Liste de courses</h2>
-        <p role="status" className="text-sm text-muted-foreground">
-          {basket.length ? basket.filter(item => picked[item.name]).length + ' / ' + basket.length + ' dans le panier'
-            : 'Choisissez les portions puis créez la recette pour remplir cette liste de démonstration.'}
-        </p>
+        {basket.length ? (
+          <BasketProgress count={basket.filter(item => picked[item.name]).length} total={basket.length} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Choisissez les portions puis créez la recette pour remplir cette liste de démonstration.
+          </p>
+        )}
         {basket.map(item => (
           <IngredientRow key={item.name} variant="shopping" checked={!!picked[item.name]}
             quantity={item.quantity + ' ' + item.unit}

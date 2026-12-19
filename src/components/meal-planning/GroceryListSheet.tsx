@@ -1,3 +1,4 @@
+import { BasketProgress } from './BasketProgress';
 import { useState, useMemo } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
@@ -71,11 +72,10 @@ export function GroceryListSheet({ ingredients, customMeals, hasMeals }: Grocery
           </Button>
         </SheetHeader>
 
-        {aggregated.length > 0 && (
-          <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm font-medium">
-            {aggregated.filter(item => checked.has(item.name.toLowerCase())).length} / {aggregated.length} dans le panier
-          </p>
-        )}
+        <BasketProgress
+          count={aggregated.filter(item => checked.has(item.name.toLowerCase())).length}
+          total={aggregated.length}
+        />
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain -mx-4 px-4 pb-[env(safe-area-inset-bottom)]">
           {aggregated.length === 0 && customMeals.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">

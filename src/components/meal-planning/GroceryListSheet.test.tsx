@@ -40,6 +40,11 @@ describe("GroceryListSheet", () => {
     expect(screen.getByRole("status")).toHaveTextContent("1 / 2 dans le panier");
     await user.click(screen.getByText("500 g"));
     expect(screen.getByRole("status")).toHaveTextContent("0 / 2 dans le panier");
+    await user.click(screen.getByText("Farine"));
+    await user.click(screen.getByText("Tomate"));
+    expect(screen.getByRole("status")).toHaveTextContent("Liste cochée");
+    await user.click(screen.getByText("Tomate"));
+    expect(screen.getByRole("status")).not.toHaveTextContent("Liste cochée");
     // Plat sans recette
     expect(screen.getByText("• Pizza maison")).toBeInTheDocument();
   });

@@ -5,6 +5,27 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import DesignSystem from './DesignSystem';
 
 describe('Catalogue Grimoire', () => {
+  it('permet d’ajouter et retirer un favori', () => {
+    render(<TooltipProvider><DesignSystem /></TooltipProvider>);
+    const heart = screen.getByRole('button', { name: 'Ajouter aux favoris' });
+    fireEvent.click(heart);
+    expect(heart).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(heart);
+    expect(heart).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('valide les étapes et permet de revenir en arrière ou de recommencer', () => {
+    render(<TooltipProvider><DesignSystem /></TooltipProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Étape suivante' }));
+    expect(screen.getByRole('status')).toHaveTextContent('1 étape validée');
+    fireEvent.click(screen.getByRole('button', { name: 'Étape précédente' }));
+    expect(screen.getByRole('status')).toHaveTextContent('0 étapes validées');
+    fireEvent.click(screen.getByRole('button', { name: 'Étape suivante' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Terminer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recommencer' }));
+    expect(screen.getByText('Étape 1 sur 2')).toBeInTheDocument();
+  });
+
   it('adapte les quantités et le planning de démonstration', () => {
     render(<TooltipProvider><DesignSystem /></TooltipProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Augmenter les portions' }));
