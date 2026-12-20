@@ -61,6 +61,7 @@ export function useViewportHeight(): void {
       root.style.setProperty(APP_VIEWPORT_HEIGHT_VAR, `${viewport.height}px`);
       root.style.setProperty(APP_VIEWPORT_TOP_VAR, `${viewport.offsetTop}px`);
       const keyboardHeight = Math.max(0, window.innerHeight - viewport.height);
+      root.toggleAttribute('data-grimoire-keyboard', keyboardHeight > KEYBOARD_HEIGHT_THRESHOLD_PX);
       if (keyboardHeight > KEYBOARD_HEIGHT_THRESHOLD_PX) {
         root.style.setProperty(APP_SAFE_AREA_BOTTOM_VAR, '0px');
       } else {
@@ -97,6 +98,7 @@ export function useViewportHeight(): void {
       viewport.removeEventListener('scroll', schedule);
       viewportConsumers = Math.max(0, viewportConsumers - 1);
       if (viewportConsumers === 0) {
+        root.removeAttribute('data-grimoire-keyboard');
         root.style.removeProperty(APP_VIEWPORT_HEIGHT_VAR);
         root.style.removeProperty(APP_VIEWPORT_TOP_VAR);
         root.style.removeProperty(APP_SAFE_AREA_BOTTOM_VAR);

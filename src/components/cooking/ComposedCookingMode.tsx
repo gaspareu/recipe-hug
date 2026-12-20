@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Check, ChevronLeft, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useCookingTimers } from '@/hooks/useCookingTimers';
+import { useCookingSession, useCookingBackup } from '@/hooks/useCookingSession';
+import { CookingExit } from './CookingExit';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { useRecipeChat } from '@/hooks/useRecipeChat';
 import { useCreateRecipe } from '@/hooks/useRecipes';
 import type { PendingRecipe } from '@/hooks/useChatEngine';
 import { toast } from '@/components/ui/sonner';
-import { playChime } from '@/lib/playChime';
 import { getStepIngredients } from '@/lib/cooking-ingredients';
 import { resolveCookingRun, aggregateCookingIngredients, advanceCookingRun } from '@/lib/resolve-cooking-run';
 import { CookingTimerBar, CookingTools } from './CookingTimerBar';
@@ -27,8 +27,14 @@ interface Props {
 }
 
 export function ComposedCookingMode({ target, recipes, compositions, onClose }: Props) {
-  const [servings, setServings] = useState(target.servings);
-  const [progress, setProgress] = useState<{ index: number; completed: Set<string> }>(() => ({ index: 0, completed: new Set() }));
+  const initialRun = useMemo(() => resolveCookingRun(target, recipes, compositions), [target, recipes, compositions]);
+  const revision = initialRun.segments.map(s => s.recipe.id + ':' + s.recipe.updated_at).join(',');
+  const session = useCookingSession(target.type + ':' + target.id + ':' + revision, initialRun.steps.length, target.servings);
+  const [servings, setServings] = useState(session.saved?.servings ?? target.servings);
+  const [progress, setProgress] = useState<{ index: number; completed: Set<string> }>(() => ({
+    index: session.saved?.index ?? 0,
+    completed: new Set(session.saved?.completed.flatMap(i => initialRun.steps[i] ? [initialRun.steps[i].key] : [])),
+  }));
   const index = progress.index;
   const [ingredientsOpen, setIngredientsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -37,8 +43,8 @@ export function ComposedCookingMode({ target, recipes, compositions, onClose }: 
     setChatOpen(false);
     setReplacementRecipe({ id, servings: requestedServings });
   }, []);
-  const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(() => new Set());
-  const run = useMemo(() => resolveCookingRun({ ...target, servings }, recipes, compositions), [target, servings, recipes, compositions]);
+  const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(() => new Set(session.saved?.checked));
+  const run = useMemo(() => servings === target.servings ? initialRun : resolveCookingRun({ ...target, servings }, recipes, compositions), [initialRun, target, servings, recipes, compositions]);
   const current = run.steps[Math.min(index, run.steps.length - 1)];
   const done = index >= run.steps.length;
   const lastStep = index === run.steps.length - 1;
@@ -51,13 +57,14 @@ export function ComposedCookingMode({ target, recipes, compositions, onClose }: 
   }, []), [run.steps]);
   const activeSegment = run.segments.find(segment => segment.key === current.segmentKey) ?? run.segments[run.segments.length - 1];
   const currentIngredients = current.assembly ? [] : getStepIngredients(current.step, current.ingredients);
-  const { timers, addTimer, toggleTimer, dismissTimer } = useCookingTimers({ onTimerDone: playChime });
+  const { timers, addTimer, toggleTimer, dismissTimer } = session;
   const { request: requestWakeLock } = useWakeLock();
   const createRecipe = useCreateRecipe();
   useEffect(() => { void requestWakeLock(); }, [requestWakeLock]);
 
   const completedKeys = useMemo(() => run.steps.filter(step => progress.completed.has(step.key)).map(step => step.key), [run.steps, progress.completed]);
   const completedIndexes = useMemo(() => new Set(run.steps.flatMap((step, stepIndex) => progress.completed.has(step.key) ? [stepIndex] : [])), [run.steps, progress.completed]);
+  const backup = useCookingBackup(session, index, servings, checkedIngredients, completedIndexes, done);
   const completedLocalSteps = useMemo(() => new Set(run.steps
     .filter(step => progress.completed.has(step.key))
     .filter(step => step.segmentKey === activeSegment.key && !step.assembly)
@@ -111,10 +118,10 @@ export function ComposedCookingMode({ target, recipes, compositions, onClose }: 
   const globalIngredients = useMemo(() => aggregateCookingIngredients(run.ingredients), [run.ingredients]);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background pt-[env(safe-area-inset-top)]">
+    <div data-no-swipe-nav className="grimoire-cooking fixed inset-x-0 z-50 flex flex-col bg-background pt-[env(safe-area-inset-top)]">
       <header className="flex shrink-0 items-center justify-between px-3.5 pb-2.5 pt-3">
-        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Quitter le mode cuisine" className="h-11 w-11"><X className="h-5 w-5" /></Button>
-        <div className="min-w-0 px-2 text-center"><p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Mode cuisine · {target.type === 'menu' ? 'Menu' : 'Plat'}</p><h2 className="max-w-[210px] truncate font-solitreo text-lg">{run.title}</h2></div>
+        <CookingExit backup={backup} onClose={onClose} />
+        <div className="min-w-0 px-2 text-center"><p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Mode cuisine</p><h2 className="max-w-[210px] truncate font-solitreo text-lg">{run.title}</h2></div>
         <span className="h-11 w-11" aria-hidden="true" />
       </header>
       <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3.5 pb-2" aria-label="Accès direct aux préparations">
@@ -123,7 +130,7 @@ export function ComposedCookingMode({ target, recipes, compositions, onClose }: 
           onClick={() => setProgress(previous => ({ ...previous, index: target.stepIndex }))}><span className="truncate">{target.label}</span></Button>)}
       </nav>
       {!done && <div className="border-b border-border px-4 py-2 text-sm" aria-live="polite">
-        <span className="font-semibold [overflow-wrap:anywhere]">{current.course ? `${current.course} · ` : ''}{current.sourceTitle}</span>
+        <span className="font-semibold line-clamp-2 [overflow-wrap:anywhere]">{current.course ? `${current.course} · ` : ''}{current.sourceTitle}</span>
         <span className="ml-2 text-muted-foreground">{index + 1}/{run.steps.length}</span>
       </div>}
       <div className="min-h-0 flex-1">
@@ -131,7 +138,7 @@ export function ComposedCookingMode({ target, recipes, compositions, onClose }: 
           <CookingStepFocus step={current.step} idx={index} total={run.steps.length} ingredients={currentIngredients}
             completedIndexes={completedIndexes}
             onStartTimer={(label, seconds, stepIndex) => addTimer(`${current.sourceTitle} · ${label}`, seconds, stepIndex)}
-            hasActiveTimer={timers.some(timer => timer.stepIndex === index && !timer.done)} />}
+            timers={timers} />}
       </div>
       <CookingTimerBar timers={timers} onToggle={toggleTimer} onDismiss={dismissTimer} />
       {!done && <nav className="flex shrink-0 gap-2 border-t border-border bg-background px-3.5 pb-3 pt-3" aria-label="Étapes de cuisine">

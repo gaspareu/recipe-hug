@@ -476,7 +476,7 @@ export function ChatInterface({
       )}
 
       {/* Bottom area */}
-      <div className="relative z-10 shrink-0 border-t border-border bg-background/80 p-4 backdrop-blur-xs" data-no-swipe-nav>
+      <div className="grimoire-composer relative z-10 shrink-0 border-t border-border bg-background/80 p-4 backdrop-blur-xs" data-no-swipe-nav>
         {/* Input container */}
         <div
           className="relative z-10 mx-auto w-full max-w-[800px] rounded-3xl border border-border bg-card px-3 pb-2 pt-1 shadow-[var(--shadow-card)] transition-shadow motion-reduce:transition-none focus-within:ring-2 focus-within:ring-ring"

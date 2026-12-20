@@ -4,7 +4,7 @@ import { Check, Timer } from 'lucide-react';
 import type { Ingredient, Step } from '@/types/recipe';
 import { cn } from '@/lib/utils';
 import { parseStepTimers } from '@/lib/parseStepTimers';
-import { formatTimer } from '@/hooks/useCookingTimers';
+import { formatTimer, type CookingTimer } from '@/hooks/useCookingTimers';
 import { deriveStepTitle } from '@/lib/step-title';
 import { annotateCookingText, formatCookingQuantity } from '@/lib/cooking-ingredients';
 
@@ -63,8 +63,7 @@ interface CookingStepFocusProps {
   total: number;
   ingredients: Ingredient[];
   onStartTimer: (label: string, seconds: number, stepIndex: number) => void;
-  /** Un minuteur non terminé est déjà rattaché à l'étape courante. */
-  hasActiveTimer: boolean;
+  timers?: ReadonlyArray<Pick<CookingTimer, 'stepIndex' | 'done' | 'total'>>;
   completedIndexes?: ReadonlySet<number>;
 }
 
@@ -83,7 +82,7 @@ export function CookingStepFocus({
   total,
   ingredients,
   onStartTimer,
-  hasActiveTimer,
+  timers = [],
   completedIndexes,
 }: CookingStepFocusProps) {
   const panel = useRef<HTMLDivElement>(null);
@@ -102,6 +101,8 @@ export function CookingStepFocus({
     return { segments: parsed.segments, offeredMinutes: minutes };
   }, [step.text, step.duration_minutes]);
 
+  const availableMinutes = offeredMinutes.filter(min => !timers.some(timer =>
+    !timer.done && timer.stepIndex === idx && timer.total === Math.round(min * 60)));
   const stepLabel = `Étape ${idx + 1}`;
   // Pour une consigne courte sans titre, les quantités et durées restent dans le texte unique.
   const singleInstruction = !step.title?.trim() && !!step.text?.trim() && step.text.trim().length <= 100;
@@ -133,7 +134,7 @@ export function CookingStepFocus({
   const missingIngredients = ingredients.filter(ingredient => !annotatedIngredients.has(ingredient));
 
   return (
-    <div ref={panel} className="flex h-full flex-col overflow-y-auto overscroll-contain px-4 py-4 min-[390px]:px-6">
+    <div ref={panel} className="grimoire-step flex h-full flex-col overflow-y-auto overscroll-contain px-4 py-4 min-[390px]:px-6">
       <Progress idx={idx} total={total} completedIndexes={completedIndexes} />
       <div key={idx} className="flex-1 animate-cook-fade-up [overflow-wrap:anywhere]">
         {title && <h2 className="mb-3 text-center font-solitreo text-2xl min-[390px]:text-3xl sm:text-4xl leading-tight text-primary text-pretty">
@@ -191,9 +192,9 @@ export function CookingStepFocus({
           </p>
         )}
 
-        {!hasActiveTimer && offeredMinutes.length > 0 && (
-          <div className="mt-[18px] flex flex-wrap gap-2">
-            {offeredMinutes.map((min, i) => (
+        {availableMinutes.length > 0 && (
+          <div className="grimoire-durations mt-[18px] flex flex-wrap gap-2">
+            {availableMinutes.map((min, i) => (
               <TimerChip key={i} minutes={min} label={stepLabel} stepIndex={idx} onStart={onStartTimer} />
             ))}
           </div>

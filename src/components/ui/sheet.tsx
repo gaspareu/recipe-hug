@@ -3,6 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 import * as React from "react";
 
+import { OverlayViewport } from "./OverlayViewport";
 import { backdrop, closeControl } from "./overlay-styles";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +37,7 @@ const sheetVariants = cva(
       side: {
         top: "inset-x-0 top-0 max-h-[calc(100dvh-env(safe-area-inset-bottom)-1rem)] rounded-b-3xl border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
         bottom:
-          "inset-x-0 bottom-0 max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] rounded-t-3xl border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+          "inset-x-0 bottom-[max(0px,calc(100dvh-var(--app-vh,100dvh)-var(--app-vh-top,0px)))] max-h-[calc(var(--app-vh,100dvh)-env(safe-area-inset-top)-1rem)] rounded-t-3xl border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
         left: "inset-y-0 left-0 h-dvh w-3/4 border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm",
         right:
           "inset-y-0 right-0 h-dvh w-3/4  border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm",
@@ -57,6 +58,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
+        <OverlayViewport />
         {children}
         <SheetPrimitive.Close className={cn(closeControl, side !== "bottom" && "top-[calc(env(safe-area-inset-top)+0.5rem)]")}>
           <X className="size-5" aria-hidden="true" />

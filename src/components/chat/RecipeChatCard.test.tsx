@@ -3,6 +3,11 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { RecipeChatCard } from './RecipeChatCard';
 import type { RecipeCard } from '@/hooks/useChatEngine';
 
+vi.mock('@/components/recipes/ExportToCookidooButton', () => ({
+  ExportToCookidooButton: ({ open, recipeId }: { open: boolean; recipeId: string }) =>
+    open ? <div role="dialog">{recipeId}</div> : null,
+}));
+
 const proposed: RecipeCard = {
   status: 'proposed', title: 'Buddha bowl', servings: 2, stepsCount: 3, isUpdate: false,
   ingredients: [{ name: 'Avocat', quantity: 2, unit: '' }],
@@ -21,6 +26,7 @@ describe('RecipeChatCard', () => {
   it('état proposed : affiche un seul bouton « Créer la recette »', () => {
     render(<RecipeChatCard card={proposed} onCreate={vi.fn()} onStartCooking={vi.fn()} onOpenDetail={vi.fn()} />);
     expect(screen.getByRole('button', { name: /Créer la recette/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cookidoo' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Commencer à cuisiner/i })).toBeNull();
   });
 
@@ -28,6 +34,14 @@ describe('RecipeChatCard', () => {
     render(<RecipeChatCard card={saved} onCreate={vi.fn()} onStartCooking={vi.fn()} onOpenDetail={vi.fn()} />);
     expect(screen.getByRole('button', { name: /Commencer à cuisiner/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Créer la recette/i })).toBeNull();
+  });
+
+  it('ouvre Cookidoo pour la fiche enregistrée sans quitter la conversation', async () => {
+    const detail = vi.fn();
+    render(<RecipeChatCard card={saved} onCreate={vi.fn()} onStartCooking={vi.fn()} onOpenDetail={detail} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cookidoo' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('r1');
+    expect(detail).not.toHaveBeenCalled();
   });
 
   it('incrémenter les portions recalcule les quantités affichées', () => {
