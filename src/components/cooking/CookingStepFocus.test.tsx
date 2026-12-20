@@ -7,7 +7,6 @@ const step: Step = { order: 2, text: 'Faites cuire 6 min puis égouttez.' };
 
 const defaultProps = {
   ingredients: [],
-  hasActiveTimer: false,
 };
 
 describe('CookingStepFocus', () => {
@@ -47,8 +46,15 @@ describe('CookingStepFocus', () => {
   });
 
   it('ne repropose pas de minuteur quand l’étape en possède déjà un', () => {
-    render(<CookingStepFocus {...defaultProps} step={titled} idx={0} total={3} onStartTimer={vi.fn()} hasActiveTimer />);
+    render(<CookingStepFocus {...defaultProps} step={titled} idx={0} total={3} onStartTimer={vi.fn()} timers={[{ stepIndex: 0, done: false, total: 360 }]} />);
     expect(screen.queryByRole('button', { name: /Minuteur 6:00/ })).not.toBeInTheDocument();
+  });
+
+  it('laisse disponibles les autres durées de la même étape', () => {
+    render(<CookingStepFocus {...defaultProps} step={{ order: 1, text: 'Mixer 30 s puis cuire 6 min.' }}
+      idx={0} total={1} onStartTimer={vi.fn()} timers={[{ stepIndex: 0, done: false, total: 30 }]} />);
+    expect(screen.queryByRole('button', { name: 'Minuteur 0:30' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Minuteur 6:00' })).toBeInTheDocument();
   });
 
   it('insère les quantités dans le texte sans bloc d’ingrédients redondant', () => {

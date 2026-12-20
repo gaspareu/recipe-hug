@@ -14,8 +14,8 @@ import { CookidooActivity } from './CookidooActivity';
 import { useCookidooClock } from '@/hooks/useCookidooClock';
 import { cookidooErrorMessage, COOKIDOO_WARNINGS } from '@/lib/cookidoo-messages';
 
-interface Props { recipeId: string; open?: boolean; onOpenChange?: (open: boolean) => void; showTrigger?: boolean }
-export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenChange, showTrigger = true }: Props) {
+interface Props { recipeId: string; open?: boolean; onOpenChange?: (open: boolean) => void; showTrigger?: boolean | 'external'; returnFocus?: { current: HTMLButtonElement | null } }
+export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenChange, showTrigger = true, returnFocus }: Props) {
   const { status } = useCookidooConnector();
   const flow = useCookidooExport(recipeId, status.data?.configured === true);
   const { adaptation, job, refresh } = flow;
@@ -53,8 +53,10 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
     }
     notified.current.add(job.id + job.status);
     const seenKey = `cookidoo-notified:${job.id}:${job.status}`;
-    if (sessionStorage.getItem(seenKey)) return;
-    sessionStorage.setItem(seenKey, '1');
+    try {
+      if (sessionStorage.getItem(seenKey)) return;
+      sessionStorage.setItem(seenKey, '1');
+    } catch { /* La déduplication locale reste disponible en navigation privée. */ }
     if (job.status === 'success') {
       const important = (job.warnings ?? []).filter(w => !['no_image', 'image_not_transferred'].includes(w));
       const notify = important.length ? toast.warning : toast.success;
@@ -106,12 +108,17 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
           <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
       </DialogTrigger>}
-      {showTrigger && <Tooltip><TooltipTrigger asChild><DialogTrigger asChild>
+      {showTrigger === true && <Tooltip><TooltipTrigger asChild><DialogTrigger asChild>
         <Button variant="ghost" size="icon" className="h-11 w-11 bg-background/60 backdrop-blur-xs hover:bg-background/80" aria-label={summary ? `Cookidoo : ${summary}` : 'Envoyer vers Cookidoo'}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <UtensilsCrossed className="h-4 w-4" />}
         </Button>
       </DialogTrigger></TooltipTrigger><TooltipContent><p>{summary ?? 'Envoyer vers Cookidoo'}</p></TooltipContent></Tooltip>}
-      <DialogContent className="max-w-xl gap-0 p-0 [&_button]:whitespace-normal [&_button]:min-h-11 [&_button]:h-auto">
+      <DialogContent onCloseAutoFocus={event => {
+        if (returnFocus?.current) {
+          event.preventDefault();
+          returnFocus.current.focus({ preventScroll: true });
+        }
+      }} className="max-w-xl gap-0 p-0 [&_button]:whitespace-normal [&_button]:min-h-11 [&_button]:h-auto">
         <DialogHeader className="border-b bg-muted/40 p-4 text-left sm:p-6">
           <p className="mb-2 flex min-h-7 items-center gap-2 pr-10 text-xs font-medium text-primary"><UtensilsCrossed className="size-4" aria-hidden="true" /> Thermomix TM7</p>
           <DialogTitle className="text-balance font-serif text-2xl leading-tight">
@@ -130,7 +137,9 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
             })}
           </ol>}
         </DialogHeader>
-        {status.isLoading || flow.isLoading ? <p role="status" className="p-6 text-muted-foreground">Chargement…</p> : status.isError ? <div role="alert" className="space-y-3 p-4">
+        {status.isLoading || flow.isLoading ? <p role="status" className="grimoire-loading flex items-center gap-3 p-6 text-sm text-muted-foreground">
+          <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" /> Chargement de Cookidoo…
+        </p> : status.isError ? <div role="alert" className="space-y-3 p-4">
           <p>Impossible de vérifier votre compte Cookidoo.</p>
           <Button variant="outline" onClick={() => void status.refetch()}>Réessayer</Button>
         </div> : !status.data?.configured ? <div className="p-4 sm:p-6">
@@ -160,7 +169,7 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
             <p>Ces précisions concernent uniquement la copie Cookidoo.</p>
             {adaptation.request_context?.technical_water_ml && <p>Eau déjà précisée : {adaptation.request_context.technical_water_ml} ml.</p>}
             {adaptation.request_context?.clarifications?.map((text, i) => <p key={i}>Précision conservée : {text}</p>)}
-            <Button disabled={busy || cooldown || (!water && !clarifications.trim())} onClick={() => void perform(() => flow.prepare.mutateAsync({ ...(water ? { technical_water_ml: Number(water) } : {}), clarifications: clarifications.trim() }), 'Adaptation impossible pour le moment')}>Compléter la version</Button>
+            <Button className="w-full" loading={flow.prepare.isPending} disabled={busy || cooldown || (!water && !clarifications.trim())} onClick={() => void perform(() => flow.prepare.mutateAsync({ ...(water ? { technical_water_ml: Number(water) } : {}), clarifications: clarifications.trim() }), 'Adaptation impossible pour le moment')}>Compléter la version</Button>
           </div>}
           {adaptation?.status === 'failed' && (adaptation.error_code === 'preparation_rate_limited' ? <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-4">
             <p role="alert" className="font-medium">Le quota d’adaptation a été atteint.</p>
@@ -182,7 +191,7 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
           </Button> : adaptation?.status !== 'needs_input' && <Button className="h-auto min-h-11 w-full whitespace-normal" disabled={busy || cooldown || flow.unavailable} onClick={() => void perform(() => flow.prepare.mutateAsync({}), 'Adaptation impossible pour le moment')}>
             {cooldown ? 'Adaptation bientôt disponible' : busy ? 'Adaptation pour votre TM7…' : adaptation?.status === 'failed' ? 'Réessayer l’adaptation' : 'Préparer la version Cookidoo'}
           </Button>}
-          {adaptation?.status === 'ready' && <Button variant="ghost" disabled={busy} onClick={() => void flow.refresh()}>Actualiser l’aperçu</Button>}
+          {adaptation?.status === 'ready' && <Button className="w-full" variant="ghost" loading={flow.isRefreshing} disabled={busy} onClick={() => void flow.refresh()}>Actualiser l’aperçu</Button>}
         </div>}
       </DialogContent>
     </Dialog>

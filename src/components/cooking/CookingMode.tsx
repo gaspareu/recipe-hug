@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, ChevronLeft, ArrowRight, Check, Mic } from 'lucide-react';
+import { ChevronLeft, ArrowRight, Check, Mic } from 'lucide-react';
 import type { Recipe } from '@/types/recipe';
-import { useCookingTimers } from '@/hooks/useCookingTimers';
+import { useCookingSession, useCookingBackup } from '@/hooks/useCookingSession';
+import { CookingExit } from './CookingExit';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { useRecipeChat, type RecipeChatSession } from '@/hooks/useRecipeChat';
-import { playChime } from '@/lib/playChime';
 import { CookingTimerBar, CookingTools } from './CookingTimerBar';
 import { CookingStepFocus } from './CookingStepFocus';
 import { CookingDone } from './CookingDone';
@@ -38,16 +38,17 @@ export function CookingMode({ recipe, onClose, initialServings, chatSession, onR
   );
   const total = sortedSteps.length;
 
-  const [idx, setIdx] = useState(0);
+  const session = useCookingSession(recipe.id + ':' + recipe.updated_at, total);
+  const [idx, setIdx] = useState(session.saved?.index ?? 0);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatAutoListen, setChatAutoListen] = useState(false);
   const [ingredientsOpen, setIngredientsOpen] = useState(false);
-  const [checkedIngredientIndexes, setCheckedIngredientIndexes] = useState<Set<number>>(() => new Set());
+  const [checkedIngredientIndexes, setCheckedIngredientIndexes] = useState<Set<number>>(() => new Set(session.saved?.checked));
   // Les recettes historiques sans nombre de portions utilisent le même défaut
   // que leurs cartes dans le chat. Cela évite de doubler leurs quantités à
   // l'ouverture (carte à 2 portions, base supposée à 1 auparavant).
   const baseServings = recipe.servings && recipe.servings > 0 ? recipe.servings : DEFAULT_SERVINGS;
-  const [servings, setServings] = useState(() => clampServings(initialServings ?? baseServings));
+  const [servings, setServings] = useState(() => clampServings(initialServings ?? session.saved?.servings ?? baseServings));
   const done = idx >= total;
 
   const scaledIngredients = useMemo(
@@ -59,7 +60,7 @@ export function CookingMode({ recipe, onClose, initialServings, chatSession, onR
     [recipe, servings, scaledIngredients],
   );
 
-  const { timers, addTimer, toggleTimer, dismissTimer } = useCookingTimers({ onTimerDone: playChime });
+  const { timers, addTimer, toggleTimer, dismissTimer } = session;
   const { request: requestWakeLock } = useWakeLock();
 
   // Garde l'écran allumé pendant toute la session de cuisine (non désactivable :
@@ -91,7 +92,6 @@ export function CookingMode({ recipe, onClose, initialServings, chatSession, onR
   const startCookingFromChat = (recipeId: string, requestedServings: number) => {
     if (recipeId === recipe.id) {
       setServings(clampServings(requestedServings));
-      setIdx(0);
       setChatOpen(false);
       return;
     }
@@ -120,19 +120,13 @@ export function CookingMode({ recipe, onClose, initialServings, chatSession, onR
     });
   };
 
-  const hasActiveTimer = !done && timers.some(timer => timer.stepIndex === idx && !timer.done);
+  const backup = useCookingBackup(session, idx, servings, checkedIngredientIndexes, new Set(), done);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background pt-[env(safe-area-inset-top)]">
+    <div data-no-swipe-nav className="grimoire-cooking fixed inset-x-0 z-50 flex flex-col bg-background pt-[env(safe-area-inset-top)]">
       {/* En-tête */}
       <header className="flex shrink-0 items-center justify-between px-3.5 pb-2.5 pt-3">
-        <button
-          onClick={onClose}
-          className="flex h-11 w-11 touch-manipulation cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          aria-label="Quitter le mode cuisine"
-        >
-          <X className="h-[19px] w-[19px]" aria-hidden="true" />
-        </button>
+        <CookingExit backup={backup} onClose={onClose} />
         <div className="min-w-0 px-2 text-center leading-tight">
           <div className="font-crimson text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
             Mode cuisine
@@ -155,7 +149,7 @@ export function CookingMode({ recipe, onClose, initialServings, chatSession, onR
             total={total}
             ingredients={currentIngredients}
             onStartTimer={addTimer}
-            hasActiveTimer={hasActiveTimer}
+            timers={timers}
           />
         )}
       </div>

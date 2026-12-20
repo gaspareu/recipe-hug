@@ -83,7 +83,7 @@ function Kitchen() {
             <CookingDone recipeTitle="goûter" onRestart={() => setIndex(0)} />
           ) : (
             <>
-              <CookingStepFocus step={steps[index]} idx={index} total={steps.length} ingredients={[]} onStartTimer={() => undefined} hasActiveTimer={false} />
+              <CookingStepFocus step={steps[index]} idx={index} total={steps.length} ingredients={[]} onStartTimer={() => undefined} />
               <div className="mt-6 flex justify-between gap-2">
                 <Button variant="outline" size="icon" aria-label="Étape précédente" disabled={!index} onClick={() => setIndex(index - 1)}><ArrowLeft /></Button>
                 <Button onClick={() => setIndex(index + 1)}>

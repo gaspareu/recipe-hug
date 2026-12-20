@@ -22,7 +22,10 @@ export interface CookingTimer {
   stepIndex: number;
 }
 
+type TimerSnapshot = Pick<CookingTimer, 'total' | 'stepIndex' | 'running'> & { deadline: number; leftMs: number };
+
 interface UseCookingTimersOptions {
+  initial?: TimerSnapshot[];
   /** Appelé une fois lorsqu'un minuteur atteint zéro (ex : déclencher une sonnerie). */
   onTimerDone?: (timer: CookingTimer) => void;
 }
@@ -32,9 +35,16 @@ interface UseCookingTimersOptions {
  * tick d'une seconde. À zéro, un minuteur passe à `done` et `onTimerDone` est
  * appelé exactement une fois.
  */
-export function useCookingTimers({ onTimerDone }: UseCookingTimersOptions = {}) {
-  type SessionTimer = CookingTimer & { deadline: number; leftMs: number };
-  const [timers, setTimers] = useState<SessionTimer[]>([]);
+export function useCookingTimers({ onTimerDone, initial = [] }: UseCookingTimersOptions = {}) {
+  const [timers, setTimers] = useState<(CookingTimer & TimerSnapshot)[]>(() =>
+    initial.map((timer, i) => {
+      const ms = timer.running ? timer.deadline - Date.now() : timer.leftMs;
+      return {
+        ...timer, id: 'restored-' + i, label: 'Étape ' + (timer.stepIndex + 1),
+        remaining: Math.max(0, Math.ceil(ms / 1000)), running: timer.running && ms > 0, done: ms <= 0,
+      };
+    }),
+  );
   const announced = useRef(new Set<string>());
   const running = timers.some(timer => timer.running);
 
