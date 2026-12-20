@@ -240,9 +240,8 @@ export default function RecipeDetail() {
           </div>
         </nav>
         <header className="max-w-2xl space-y-3">
-          <RecipeIdentity recipe={recipe} />
           <RecipeDetailHeader title={recipe.title} description={recipe.ai_summary} />
-          <p className="text-sm text-muted-foreground">{totalSteps} étape{totalSteps > 1 ? 's' : ''} · {servings} portion{servings > 1 ? 's' : ''}</p>
+          <RecipeIdentity steps={totalSteps} servings={servings} />
         </header>
         <ExportToCookidooButton key={recipe.id} recipeId={recipe.id} open={exportOpen} onOpenChange={setExportOpen} showTrigger={false} />
         <div className="max-w-xl">
@@ -283,7 +282,7 @@ export default function RecipeDetail() {
           <CardHeader className="pb-2">
             <CardTitle role="heading" aria-level={2} className="flex items-center justify-between font-solitreo text-2xl font-normal tracking-normal">
               <span>Préparation</span>
-              {totalSteps > 0 && <span className="text-sm font-normal text-muted-foreground">{totalSteps} étapes</span>}
+              {totalSteps > 0 && <span className="text-sm font-normal text-muted-foreground">{totalSteps} étape{totalSteps > 1 ? 's' : ''}</span>}
             </CardTitle>
           </CardHeader>
           <CardContent>

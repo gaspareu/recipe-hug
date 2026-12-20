@@ -107,7 +107,7 @@ export default function CompositionEditor() {
   return (
     <MainLayout>
       <div className="mx-auto max-w-2xl space-y-6 pb-12">
-        <Button asChild variant="ghost" className="px-0"><Link to={id ? `/compositions/${id}` : '/dashboard'}><ArrowLeft className="h-4 w-4" /> Retour</Link></Button>
+        <Button asChild variant="ghost" className="px-0"><Link to={id ? `/compositions/${id}` : '/dashboard?section=compositions'}><ArrowLeft className="h-4 w-4" /> Retour</Link></Button>
         <header>
           <p className="text-sm uppercase tracking-widest text-muted-foreground">Le Livre</p>
           <h1 className="font-solitreo text-3xl">{id ? 'Modifier' : 'Créer'} {kind === 'menu' ? 'un menu' : 'un plat composé'}</h1>
@@ -118,7 +118,7 @@ export default function CompositionEditor() {
         <div className="space-y-2"><Label htmlFor="composition-servings">Portions *</Label><Input id="composition-servings" type="number" min={1} value={servings} onChange={event => setServings(Number(event.target.value))} /></div>
 
         <section className="space-y-3" aria-label="Éléments de la composition">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-solitreo text-2xl">{kind === 'menu' ? 'Services' : 'Préparations'}</h2><Button variant="outline" onClick={() => setItems(current => [...current, emptyItem()])}><Plus className="h-4 w-4" /> Ajouter</Button></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-solitreo text-2xl">{kind === 'menu' ? 'Services' : 'Recettes'}</h2><Button variant="outline" onClick={() => setItems(current => [...current, emptyItem()])}><Plus className="h-4 w-4" /> Ajouter</Button></div>
           {items.map((item, index) => (
             <div key={index} className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4">
               <div className="flex flex-wrap items-center justify-between gap-2"><strong>{kind === 'menu' ? 'Service' : 'Élément'} {index + 1}</strong><div className="flex gap-1">
@@ -128,7 +128,7 @@ export default function CompositionEditor() {
               </div></div>
               <Select value={item.recipe_id ? `recipe:${item.recipe_id}` : item.child_composition_id ? `dish:${item.child_composition_id}` : ''}
                 onValueChange={value => updateItem(index, { recipe_id: value.startsWith('recipe:') ? value.slice(7) : null, child_composition_id: value.startsWith('dish:') ? value.slice(5) : null })}>
-                <SelectTrigger aria-label={`Fiche ou plat pour l’élément ${index + 1}`}><SelectValue placeholder="Choisir une fiche ou un plat" /></SelectTrigger>
+                <SelectTrigger aria-label={`Recette pour l’élément ${index + 1}`}><SelectValue placeholder={kind === 'menu' ? 'Choisir une recette ou un plat' : 'Choisir une recette'} /></SelectTrigger>
                 <SelectContent>{choices.map(choice => <SelectItem key={choice.key} value={choice.key}>{choice.label}</SelectItem>)}</SelectContent>
               </Select>
               {item.recipe_id && recipes.find(recipe => recipe.id === item.recipe_id)?.servings == null && <p className="text-xs text-amber-700 dark:text-amber-300">Cette fiche n’indique pas son rendement. Les quantités utiliseront 2 portions comme base. <Link className="underline" to={`/recipes/${item.recipe_id}/edit`}>Corriger la fiche</Link></p>}

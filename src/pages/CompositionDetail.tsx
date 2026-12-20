@@ -26,7 +26,7 @@ export default function CompositionDetail() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { state } = useLocation();
-  const returnToBook = () => state?.fromBook === true ? navigate(-1) : navigate('/dashboard');
+  const returnToBook = () => state?.fromBook === true ? navigate(-1) : navigate('/dashboard?section=compositions');
   const { data: composition, compositions = [], isLoading, isError, refetch, isFetching } = useComposition(id);
   const { data: recipes = [], isLoading: recipesLoading, isError: recipesError, refetch: refetchRecipes } = useCompositionRecipes([id], compositions);
   const deleteComposition = useDeleteComposition();
@@ -43,7 +43,7 @@ export default function CompositionDetail() {
 
   const handleDelete = async () => {
     if (!composition || deleteComposition.isPending) return;
-    try { await deleteComposition.mutateAsync(composition.id); navigate('/dashboard'); }
+    try { await deleteComposition.mutateAsync(composition.id); navigate('/dashboard?section=compositions'); }
     catch { toast('Cette composition est utilisée dans un menu ou un planning. Retirez d’abord ces références.'); }
   };
   if (isLoading) return <MainLayout><RecipeLoading label="Chargement de la composition…" /></MainLayout>;

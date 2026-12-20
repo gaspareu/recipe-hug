@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-vi.mock('@/hooks/useCookidooConnector', () => ({ useCookidooConnector: () => ({ status: { data: { configured: true }, isLoading: false } }) }));
+const connection = { configured: true };
+vi.mock('@/hooks/useCookidooConnector', () => ({ useCookidooConnector: () => ({
+  status: { data: connection, isLoading: false }, saveCredentials: { isPending: false }, deleteCredentials: { isPending: false },
+}) }));
 const prepare = vi.fn(), send = vi.fn(), check = vi.fn(), refresh = vi.fn();
 const state = { adaptation: null, job: null, hasDestination: false, unavailable: false, isLoading: false, error: null, prepare: { mutateAsync: prepare }, send: { mutateAsync: send }, check: { mutateAsync: check }, acknowledgeAbsent: { mutateAsync: vi.fn() }, refresh } as Record<string, unknown>;
 vi.mock('@/hooks/useCookidooExport', () => ({ useCookidooExport: () => state, CookidooError: class extends Error {} }));
@@ -12,7 +15,21 @@ const ready = { id: 'a1', status: 'ready', recipe: { title: 'Pain', steps: [{ or
 const renderButton = () => render(<MemoryRouter><ExportToCookidooButton recipeId="r1" open showTrigger={false} /></MemoryRouter>);
 describe('parcours Cookidoo', () => {
   afterEach(() => vi.useRealTimers());
-  beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); Object.assign(state, { adaptation: null, job: null, hasDestination: false }); });
+  beforeEach(() => { connection.configured = true; vi.clearAllMocks(); sessionStorage.clear(); Object.assign(state, { adaptation: null, job: null, hasDestination: false }); });
+  it('permet de connecter Cookidoo sans quitter la recette', () => {
+    connection.configured = false;
+    renderButton();
+    expect(screen.getByLabelText('Email Cookidoo')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connecter mon compte Cookidoo' })).toBeEnabled();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+  it('affiche un ancien succès sur la fiche sans notification à l’ouverture', () => {
+    Object.assign(state, { job: { id: 'old', status: 'success', warnings: [] } });
+    render(<MemoryRouter><ExportToCookidooButton recipeId="r1" showTrigger={false} /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: /Disponible sur Cookidoo/ })).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
   it('prépare une copie sans envoyer la recette ni annoncer un succès', async () => {
     renderButton();
     fireEvent.click(screen.getByRole('button', { name: 'Préparer la version Cookidoo' }));
