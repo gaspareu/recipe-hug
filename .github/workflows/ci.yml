@@ -80,6 +80,9 @@ jobs:
       - name: Vérifier la version de Deno
         run: deno --version
 
+      - name: Vérifier les dépendances de toutes les Edge Functions
+        run: deno cache --config supabase/functions/deno.json --frozen supabase/functions/*/index.ts
+
       # La configuration Deno des fonctions est isolée sous `supabase/functions/` :
       # son lockfile ne résout que les imports Edge, indépendamment du package.json
       # frontend modifié par Dependabot.
