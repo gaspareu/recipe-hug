@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { AppErrorFallback } from './AppErrorFallback';
 import { RouteError } from './RouteError';
 import { isChunkLoadError } from '@/lib/chunk-error';
 
@@ -47,4 +48,11 @@ describe('RouteError', () => {
     expect(await screen.findByText('Nouvelle version disponible')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Actualiser/i })).toBeInTheDocument();
   });
+});
+
+it('propose les mêmes actions de secours sans routeur', () => {
+  render(<AppErrorFallback />);
+  expect(screen.getByRole('alert')).toHaveTextContent('Une erreur est survenue');
+  expect(screen.getByRole('button', { name: 'Actualiser' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Accueil' })).toBeEnabled();
 });

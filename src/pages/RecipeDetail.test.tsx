@@ -199,16 +199,16 @@ describe('RecipeDetail — Livre modulaire et portions', () => {
     expect(screen.getByText('Mode cuisine r1 · 6 portions · session partagée : oui')).toBeInTheDocument();
     expect(recipe.ingredients[0].quantity).toBe(4);
   });
-  it('affiche le rôle de préparation sans créer un type accompagnement', () => {
+  it('conserve les suggestions sans exposer la classification interne', () => {
     hookState.recipe = { ...recipe, entry_kind: 'preparation' };
     renderPage();
-    expect(screen.getByText('Préparation · Accompagnement')).toBeInTheDocument();
+    expect(screen.queryByText(/Accompagnement/)).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Avec quoi les servir ?' })).toBeInTheDocument();
   });
   it('signale le rendement absent sans convertir une ancienne fiche', () => {
     hookState.recipe = { ...recipe, servings: null };
     renderPage();
     expect(screen.getByText(/Quantités supposées pour 2 portions/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Classer cette fiche' })).toBeInTheDocument();
+    expect(screen.queryByText(/À classer|Classer cette fiche/)).not.toBeInTheDocument();
   });
 });

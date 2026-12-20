@@ -15,7 +15,7 @@ import { useCreateRecipe } from '@/hooks/useRecipes';
 import { toast } from '@/components/ui/sonner';
 import { supabase } from '@/integrations/supabase/client';
 
-import type { Ingredient, Step, RecipeStatus, RecipeEntryKind } from '@/types/recipe';
+import type { Ingredient, Step, RecipeStatus } from '@/types/recipe';
 
 type CreationMode = 'choose' | 'manual' | 'photo';
 
@@ -76,7 +76,6 @@ export default function RecipeNew() {
   const [title, setTitle] = useState('');
   const [servings, setServings] = useState<number | ''>('');
   const [status, setStatus] = useState<RecipeStatus>('draft');
-  const [entryKind, setEntryKind] = useState<RecipeEntryKind | ''>('');
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [steps, setSteps] = useState<Step[]>([]);
   const [nutritionTags, setNutritionTags] = useState<string[]>([]);
@@ -126,13 +125,11 @@ export default function RecipeNew() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    if (!entryKind) { toast('Choisissez « Préparation » ou « Plat complet »'); return; }
 
     try {
       const newRecipe = await createRecipe.mutateAsync({
         title: title.trim(),
         status,
-        entry_kind: entryKind,
         servings: servings || null,
         ingredients,
         steps,
@@ -243,10 +240,9 @@ export default function RecipeNew() {
             <motion.div variants={fadeInUpVariants} transition={fadeInUpTransition(0)} initial={reduceMotion ? false : 'initial'} animate="animate">
               <CollapsibleSection title="Informations générales" defaultOpen>
                 <RecipeFields disabled={isAnalyzing}
-                  title={title} entryKind={entryKind} servings={servings}
+                  title={title} servings={servings}
                   status={status} season={season} tags={nutritionTags}
                   onTitle={setTitle}
-                  onKind={setEntryKind}
                   onServings={setServings}
                   onStatus={setStatus}
                   onSeason={setSeason}

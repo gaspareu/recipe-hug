@@ -27,7 +27,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { CollapsibleSection } from '@/components/profile/CollapsibleSection';
 import { fadeInUpVariants, fadeInUpTransition } from '@/lib/motion';
 
-import type { Ingredient, Step, RecipeStatus, RecipeEntryKind } from '@/types/recipe';
+import type { Ingredient, Step, RecipeStatus } from '@/types/recipe';
 
 export default function RecipeEdit() {
   const { id } = useParams<{ id: string }>();
@@ -41,7 +41,6 @@ export default function RecipeEdit() {
   const [title, setTitle] = useState('');
   const [servings, setServings] = useState<number | ''>('');
   const [status, setStatus] = useState<RecipeStatus>('draft');
-  const [entryKind, setEntryKind] = useState<RecipeEntryKind | null>(null);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [steps, setSteps] = useState<Step[]>([]);
   const [nutritionTags, setNutritionTags] = useState<string[]>([]);
@@ -56,7 +55,6 @@ export default function RecipeEdit() {
       setTitle(recipe.title);
       setServings(recipe.servings || '');
       setStatus(recipe.status);
-      setEntryKind(recipe.entry_kind);
       setIngredients(recipe.ingredients);
       setSteps(recipe.steps);
       setNutritionTags(recipe.nutrition_tags || []);
@@ -80,7 +78,6 @@ export default function RecipeEdit() {
         id,
         title: title.trim(),
         status,
-        entry_kind: entryKind,
         servings: servings || null,
         ingredients,
         steps,
@@ -136,11 +133,10 @@ export default function RecipeEdit() {
         >
           <motion.div variants={fadeInUpVariants} transition={fadeInUpTransition(0)} initial={reduceMotion ? false : 'initial'} animate="animate">
             <CollapsibleSection title="Informations générales" defaultOpen>
-              <RecipeFields editing
-                title={title} entryKind={entryKind} servings={servings}
+              <RecipeFields
+                title={title} servings={servings}
                 status={status} season={season} tags={nutritionTags}
                 onTitle={value => { setTitle(value); setIsDirty(true); }}
-                onKind={value => { setEntryKind(value); setIsDirty(true); }}
                 onServings={value => { setServings(value); setIsDirty(true); }}
                 onStatus={value => { setStatus(value); setIsDirty(true); }}
                 onSeason={value => { setSeason(value); setIsDirty(true); }}

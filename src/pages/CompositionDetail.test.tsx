@@ -31,7 +31,7 @@ it('adapte les quantités globales, affiche le détail et cuisine les mêmes por
   renderPage();
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Portions' }), { target: { value: '6' } });
   expect(screen.getByRole('checkbox', { name: '6 g Sel' })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('tab', { name: 'Par préparation' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Par recette' }));
   expect(screen.getAllByRole('checkbox', { name: '3 g Sel' })).toHaveLength(2);
   fireEvent.click(screen.getByRole('button', { name: 'Cuisiner le plat' }));
   expect(screen.getByText('Session de 6 portions')).toBeInTheDocument();
@@ -42,13 +42,13 @@ it('respecte l’ordre des éléments et identifie les services du menu', () => 
   renderPage();
   expect(screen.getByRole('heading', { name: 'Au menu' })).toBeInTheDocument();
   expect(screen.getByText('Entrée')).toBeInTheDocument();
-  expect(screen.getAllByRole('link', { name: 'Voir la fiche' }).map(link => link.getAttribute('href'))).toEqual(['/recipes/r0', '/recipes/r1']);
+  expect(screen.getAllByRole('link', { name: 'Voir la recette' }).map(link => link.getAttribute('href'))).toEqual(['/recipes/r0', '/recipes/r1']);
   expect(screen.getByRole('button', { name: 'Cuisiner le menu' })).toBeEnabled();
 });
 it('distingue le chargement et une fiche inaccessible puis bloque la cuisine', () => {
   state.loading = true;
   const view = renderPage();
-  expect(screen.getByRole('status')).toHaveTextContent('Chargement des fiches liées');
+  expect(screen.getByRole('status')).toHaveTextContent('Chargement des recettes liées');
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   state.loading = false; state.recipes = [];
   view.rerender(<MemoryRouter initialEntries={['/compositions/c1']}><Routes><Route path="/compositions/:id" element={<CompositionDetail />} /></Routes></MemoryRouter>);
