@@ -39,18 +39,18 @@ export function LoadingPreview({ view }: { view: LoadingView }) {
   );
 }
 
-export function RecipeLoading({ editing = false }: { editing?: boolean }) {
+export function RecipeLoading({ editing = false, label }: { editing?: boolean; label?: string }) {
   return (
     <div role="status" className="grimoire-loading">
-      <span className="sr-only">{editing ? 'Chargement du formulaire…' : 'Chargement de la recette…'}</span>
+      <span className="sr-only">{label ?? (editing ? 'Chargement du formulaire…' : 'Chargement de la recette…')}</span>
       <LoadingPreview view={editing ? 'editor' : 'recipe'} />
     </div>
   );
 }
 
 export function RouteLoading({ label, pathname = '' }: { label: string; pathname?: string }) {
-  const view = /^\/recipes\/(new|[^/]+\/edit)$/.test(pathname) ? 'editor'
-    : /^\/recipes\/[^/]+$/.test(pathname) ? 'recipe' : 'page';
+  const view = /^\/(?:recipes|compositions)\/(new|[^/]+\/edit)$/.test(pathname) ? 'editor'
+    : /^\/(?:recipes|compositions)\/[^/]+$/.test(pathname) ? 'recipe' : 'page';
   return (
     <div role="status" className="grimoire-loading min-h-dvh bg-background pt-[env(safe-area-inset-top)]">
       <div aria-hidden="true" className="h-16 border-b" />

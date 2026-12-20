@@ -21,6 +21,8 @@ import { useMealPlans, useAddMealPlan, useDeleteMealPlan, type MealPlansData } f
 import { GroceryListSheet } from '@/components/meal-planning/GroceryListSheet';
 import { toast } from '@/components/ui/sonner';
 
+const mealOptionClass = 'min-h-11 w-full touch-manipulation rounded-lg px-3 py-2 text-left text-sm [overflow-wrap:anywhere] transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-primary/10 aria-pressed:font-semibold aria-pressed:text-primary';
+
 const MEAL_TYPES = [
   { key: 'breakfast', label: 'Petit-déj', icon: Sun },
   { key: 'lunch', label: 'Déjeuner', icon: Utensils },
@@ -190,14 +192,14 @@ export default function MealPlanning() {
   const canAdd = selectedRecipeId !== null || selectedCompositionId !== null || customMealText.trim().length > 0;
 
   return (
-    <div className="min-h-[100dvh] bg-background flex flex-col pt-[env(safe-area-inset-top)]">
+    <div className="min-h-[100dvh] bg-background flex flex-col">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-xs border-b border-border">
+      <header className="sticky top-0 z-10 pt-[env(safe-area-inset-top)] bg-background/80 backdrop-blur-xs border-b border-border">
         <div className="container max-w-4xl mx-auto px-4 py-3 sm:px-6 flex items-center justify-between">
           <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Retour" className="h-11 w-11">
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <h1 className="text-lg font-semibold text-foreground">Planning repas</h1>
+          <h1 className="min-w-0 text-center font-solitreo text-lg font-semibold leading-tight text-foreground sm:text-2xl">Planning repas</h1>
           <div className="flex items-center gap-1">
             <GroceryListSheet
               ingredients={groceryData.ingredients}
@@ -353,19 +355,21 @@ export default function MealPlanning() {
                   {filteredRecipes.map(recipe => (
                     <button
                       key={recipe.id}
+                      type="button"
+                      aria-pressed={selectedRecipeId === recipe.id}
                       onClick={() => {
                         setSelectedRecipeId(recipe.id);
                         setSelectedCompositionId(null);
                         setRecipeSearch(recipe.title);
                         setCustomMealText('');
                       }}
-                      className={`min-h-11 w-full text-left px-3 py-2 text-sm transition-colors hover:bg-accent ${selectedRecipeId === recipe.id ? 'bg-primary/10 text-primary font-medium' : 'text-foreground'}`}
+                      className={mealOptionClass}
                     >
                       {recipe.title}
                     </button>
                   ))}
                   {picker.hasNextPage && !picker.isFetchNextPageError && <Button type="button" variant="ghost" className="min-h-11 w-full"
-                    disabled={picker.isFetching} onClick={() => void picker.fetchNextPage()}>
+                    loading={picker.isFetchingNextPage} disabled={picker.isFetching} onClick={() => void picker.fetchNextPage()}>
                     {picker.isFetchingNextPage ? 'Chargement…' : 'Afficher plus de recettes'}
                   </Button>}
                 </div>
@@ -377,8 +381,8 @@ export default function MealPlanning() {
               {choicesLoading && <p role="status" className="text-sm text-muted-foreground">Chargement des compositions…</p>}
               {choicesError && <QueryError message="Impossible de charger les compositions." onRetry={() => void refetchChoices()} />}
               <div className="max-h-36 divide-y overflow-y-auto rounded-md border">
-                {choices.filter(composition => composition.title.toLowerCase().includes(recipeSearch.toLowerCase())).map(composition => <button key={composition.id} type="button"
-                  className={`min-h-11 w-full px-3 text-left text-sm ${selectedCompositionId === composition.id ? 'bg-primary/10 font-semibold text-primary' : 'hover:bg-muted'}`}
+                {choices.filter(composition => composition.title.toLowerCase().includes(recipeSearch.toLowerCase())).map(composition => <button key={composition.id} type="button" aria-pressed={selectedCompositionId === composition.id}
+                  className={mealOptionClass}
                   onClick={() => { setSelectedCompositionId(composition.id); setSelectedRecipeId(null); setRecipeSearch(composition.title); setCustomMealText(''); }}>
                   {composition.title} · {composition.kind === 'menu' ? 'menu' : 'plat composé'}
                 </button>)}

@@ -1,3 +1,4 @@
+import { MissingPage } from '@/components/layout/MissingPage';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useBlocker } from 'react-router-dom';
 import { Save, Trash2 } from 'lucide-react';
@@ -118,9 +119,7 @@ export default function RecipeEdit() {
   if (!recipe) {
     return (
       <MainLayout>
-        <div className="text-center py-12">
-          <p className="text-muted-foreground">Recette introuvable</p>
-        </div>
+        <MissingPage kind="recipe" />
       </MainLayout>
     );
   }

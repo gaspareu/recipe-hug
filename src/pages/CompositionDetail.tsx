@@ -1,3 +1,9 @@
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { MissingPage } from '@/components/layout/MissingPage';
+import { RecipeLoading } from '@/components/layout/RouteLoading';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ChefHat, Pencil, Trash2 } from 'lucide-react';
@@ -36,25 +42,44 @@ export default function CompositionDetail() {
   }
 
   const handleDelete = async () => {
-    if (!composition || !window.confirm(`Supprimer « ${composition.title} » ?`)) return;
+    if (!composition || deleteComposition.isPending) return;
     try { await deleteComposition.mutateAsync(composition.id); navigate('/dashboard'); }
     catch { toast('Cette composition est utilisée dans un menu ou un planning. Retirez d’abord ces références.'); }
   };
-  if (isLoading) return <MainLayout><p role="status">Chargement de la composition…</p></MainLayout>;
+  if (isLoading) return <MainLayout><RecipeLoading label="Chargement de la composition…" /></MainLayout>;
   if (isError && !composition) return <MainLayout><QueryError message="Impossible de charger cette composition." onRetry={() => void refetch()} retrying={isFetching} /></MainLayout>;
-  if (!composition) return <MainLayout><p>Composition introuvable. <Link to="/dashboard">Retour au Livre</Link></p></MainLayout>;
+  if (!composition) return <MainLayout><MissingPage kind="composition" /></MainLayout>;
   const isMenu = composition.kind === 'menu';
 
   return <MainLayout>
-    <div className="mx-auto max-w-5xl space-y-8 pb-32">
-      <Button onClick={returnToBook} variant="ghost" className="min-h-11 px-0"><ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" /> Retour au livre</Button>
+    <div className="mx-auto max-w-5xl space-y-8 pb-36 [overflow-wrap:anywhere]">
+      <Button onClick={returnToBook} variant="ghost" className="min-h-11 px-0"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Retour au livre</Button>
       <header className="max-w-2xl space-y-3">
         <p className="text-sm font-medium text-primary">{isMenu ? 'Menu' : 'Plat composé'}</p>
         <h1 className="font-solitreo text-3xl leading-tight sm:text-4xl">{composition.title}</h1>
         <p className="text-sm text-muted-foreground">{composition.items.length} élément{composition.items.length > 1 ? 's' : ''} · {servings} portion{servings > 1 ? 's' : ''}</p>
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" className="min-h-11"><Link to={`/compositions/${id}/edit`}><Pencil className="mr-2 h-4 w-4" aria-hidden="true" />{isMenu ? 'Modifier le menu' : 'Modifier la composition'}</Link></Button>
-          <Button variant="ghost" className="min-h-11 text-muted-foreground" disabled={deleteComposition.isPending} onClick={handleDelete}><Trash2 className="mr-2 h-4 w-4" aria-hidden="true" /> Supprimer</Button>
+          <Button asChild variant="outline" className="min-h-11"><Link to={`/compositions/${id}/edit`}><Pencil className="h-4 w-4" aria-hidden="true" />{isMenu ? 'Modifier le menu' : 'Modifier la composition'}</Link></Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" className="text-destructive" loading={deleteComposition.isPending}>
+                {!deleteComposition.isPending && <Trash2 aria-hidden="true" />} Supprimer
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{isMenu ? 'Supprimer le menu ?' : 'Supprimer le plat composé ?'}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  « {composition.title} » sera supprimé du Livre. Cette action est irréversible.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Annuler</AlertDialogCancel>
+                <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={handleDelete}>Supprimer</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </header>
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
@@ -98,10 +123,10 @@ export default function CompositionDetail() {
         </section>
       </div>
     </div>
-    <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+    <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/80 backdrop-blur-xs p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Une session continue{preview && ` · ${preview.steps.length} étapes`}</p>
-        <Button className="min-h-12 flex-1 sm:flex-none" disabled={!preview} onClick={() => setSession({ target: { type: composition.kind, id, servings }, recipes: structuredClone(recipes), compositions: structuredClone(compositions) })}><ChefHat className="mr-2 h-4 w-4" aria-hidden="true" />{isMenu ? 'Cuisiner le menu' : 'Cuisiner le plat'}</Button>
+        <Button className="min-h-12 flex-1 sm:flex-none" disabled={!preview} onClick={() => setSession({ target: { type: composition.kind, id, servings }, recipes: structuredClone(recipes), compositions: structuredClone(compositions) })}><ChefHat className="h-4 w-4" aria-hidden="true" />{isMenu ? 'Cuisiner le menu' : 'Cuisiner le plat'}</Button>
       </div>
     </div>
     {session && <ComposedCookingMode target={session.target} recipes={session.recipes} compositions={session.compositions} onClose={() => setSession(null)} />}

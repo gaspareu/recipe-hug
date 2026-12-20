@@ -166,11 +166,11 @@ export default function RecipeNew() {
               { mode: 'photo', icon: Camera, title: 'Créer depuis une photo', detail: 'Photographie la recette puis vérifie les champs remplis par Chef.' },
             ] as const).map(({ mode, icon: Icon, title, detail }) => (
               <button key={mode} type="button" onClick={() => setMode(mode)}
-                className="flex items-center gap-4 rounded-2xl border bg-card p-4 text-left shadow-[var(--shadow-card)] transition-shadow hover:border-primary/50 hover:shadow-[var(--shadow-elevated)] focus-visible:ring-2 focus-visible:ring-ring sm:flex-col sm:items-start sm:p-6">
-                <span className="rounded-full bg-muted p-3">
+                className="flex min-w-0 touch-manipulation items-center gap-4 rounded-2xl border bg-card p-4 text-left shadow-[var(--shadow-card)] transition-shadow hover:border-primary/50 hover:shadow-[var(--shadow-elevated)] focus-visible:ring-2 focus-visible:ring-ring sm:flex-col sm:items-start sm:p-6">
+                <span className="shrink-0 rounded-full bg-muted p-3">
                   <Icon className="size-6 text-primary" aria-hidden="true" />
                 </span>
-                <span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   <span className="block font-serif text-lg font-semibold">{title}</span>
                   <span className="mt-1 block text-sm text-muted-foreground">{detail}</span>
                 </span>

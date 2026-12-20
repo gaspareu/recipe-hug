@@ -1,3 +1,4 @@
+import { MissingPage } from '@/components/layout/MissingPage';
 import { recipeMetadataPatch } from '@/lib/recipe-metadata';
 import { useCallback, useState, useMemo } from 'react';
 import { toast } from '@/components/ui/sonner';
@@ -213,7 +214,7 @@ export default function RecipeDetail() {
   }
 
   if (!recipe) {
-    return <MainLayout><div className="text-center py-12"><p className="text-muted-foreground">Recette introuvable</p><Button asChild className="mt-4"><Link to="/dashboard">Retour au Livre</Link></Button></div></MainLayout>;
+    return <MainLayout><MissingPage kind="recipe" /></MainLayout>;
   }
 
   const handleAnalyzeAndGenerate = () => {

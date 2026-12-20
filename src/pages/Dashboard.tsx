@@ -126,7 +126,7 @@ export default function Dashboard() {
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:items-center">
             {showRecipes && <Select value={sortBy} onValueChange={v => setParam('tri', v, 'recent')}>
-              <SelectTrigger aria-label="Trier les recettes" aria-describedby={sortValueId} className="h-11 w-full text-sm sm:w-auto">
+              <SelectTrigger aria-label="Trier les recettes" aria-describedby={sortValueId} className="h-auto min-h-11 w-full text-sm sm:w-auto">
                 <SelectValue id={sortValueId} />
               </SelectTrigger>
               <SelectContent>
@@ -137,7 +137,7 @@ export default function Dashboard() {
             </Select>}
             <Button asChild className="h-11">
               <Link to="/recipes/new">
-                <Plus className="mr-2 h-4 w-4" />
+                <Plus className="h-4 w-4" />
                 Nouvelle
               </Link>
             </Button>
@@ -203,7 +203,7 @@ export default function Dashboard() {
 
         {visibleCompositions.length > 0 && <section className="space-y-2" aria-label={section === 'menus' ? 'Menus enregistrés' : 'Plats composés'}>
           <h2 className="font-solitreo text-xl">{section === 'menus' ? 'Menus enregistrés' : 'Plats composés'}</h2>
-          <div className="grid gap-2 sm:grid-cols-2">{visibleCompositions.map(composition => <Link key={composition.id} to={`/compositions/${composition.id}`} state={{ fromBook: true }} onClick={rememberPosition} className="block rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-elevated)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+          <div className="grid gap-2 sm:grid-cols-2">{visibleCompositions.map(composition => <Link key={composition.id} to={`/compositions/${composition.id}`} state={{ fromBook: true }} onClick={rememberPosition} className="block min-w-0 [overflow-wrap:anywhere] rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-elevated)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             <span className="text-xs font-semibold uppercase tracking-widest text-primary">{composition.kind === 'menu' ? 'Menu' : 'Plat composé'}</span>
             <h3 className="font-solitreo text-xl">{composition.title}</h3>
             <p className="text-sm text-muted-foreground">{composition.items.length} élément{composition.items.length > 1 ? 's' : ''}</p>
