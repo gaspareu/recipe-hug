@@ -53,7 +53,10 @@ export function CookingModeContainer({ recipeId, onClose, initialServings, chatS
   if (isLoading) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" aria-label="Chargement de la recette" />
+        <div role="status" className="grimoire-loading flex items-center gap-3 text-sm text-muted-foreground">
+          <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
+          Chargement de la recette…
+        </div>
       </div>
     );
   }
@@ -61,7 +64,10 @@ export function CookingModeContainer({ recipeId, onClose, initialServings, chatS
   if (!recipe) {
     return (
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-background p-8 text-center">
-        <p className="text-muted-foreground">Recette introuvable</p>
+        <div role="alert" className="max-w-sm space-y-2">
+          <h2 className="font-serif text-2xl">Recette introuvable</h2>
+          <p className="text-sm text-muted-foreground">Fermez le mode cuisine pour choisir une autre recette.</p>
+        </div>
         <Button onClick={onClose}>Fermer</Button>
       </div>
     );

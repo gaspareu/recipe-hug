@@ -1,10 +1,16 @@
-import { useState, useMemo } from 'react';
-import { ChefHat, ExternalLink, Minus, Plus } from 'lucide-react';
+import { lazy, Suspense, useState, useMemo, useRef } from 'react';
+import { ChefHat, BookOpen, UtensilsCrossed } from 'lucide-react';
+import { ServingStepper } from '@/components/recipes/ServingsControl';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { scaleIngredients } from '@/lib/recipe-scaling';
 import type { RecipeCard } from '@/hooks/useChatEngine';
 import type { Ingredient } from '@/types/recipe';
+
+const CookidooDialog = lazy(async () => ({
+  default: (await import('@/components/recipes/ExportToCookidooButton')).ExportToCookidooButton,
+}));
 
 const PORTIONS_MIN = 1;
 const PORTIONS_MAX = 12;
@@ -42,6 +48,8 @@ export function RecipeChatCard({
   // la valeur que l'utilisateur vient de choisir ici — état local et prop
   // coïncident donc. Si un même message devait un jour porter une AUTRE recette,
   // le parent devra keyer le composant pour forcer un remontage.
+  const [exportOpen, setExportOpen] = useState<boolean | null>(null);
+  const exportButton = useRef<HTMLButtonElement>(null);
   const [portions, setPortions] = useState(card.servings);
 
   const scaled = useMemo(
@@ -59,7 +67,7 @@ export function RecipeChatCard({
   return (
     <div className={cn('flex flex-col gap-3', className)}>
       {/* Carte recette */}
-      <div className="rounded-xl bg-card border border-border overflow-hidden">
+      <Card className="min-w-0 overflow-hidden [overflow-wrap:anywhere]">
         {/* En-tête */}
         <div className="px-4 pt-4 pb-3">
           <h3 className="font-solitreo text-xl text-foreground leading-tight">
@@ -70,41 +78,12 @@ export function RecipeChatCard({
           </p>
         </div>
 
-        {/* Séparateur */}
-        <div className="h-px bg-border mx-4" />
-
-        {/* Portions */}
-        <div className="flex items-center justify-between px-4 py-3">
-          <span className="text-sm font-medium text-foreground">Portions</span>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-7 w-7"
-              onClick={handleDecrement}
-              disabled={portions <= PORTIONS_MIN}
-              aria-label="diminuer les portions"
-            >
-              <Minus className="h-3 w-3" />
-            </Button>
-            <span className="text-sm font-medium text-foreground w-6 text-center">
-              {portions}
-            </span>
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-7 w-7"
-              onClick={handleIncrement}
-              disabled={portions >= PORTIONS_MAX}
-              aria-label="augmenter les portions"
-            >
-              <Plus className="h-3 w-3" />
-            </Button>
-          </div>
+        <div className="px-3">
+          <ServingStepper label="Portions" canDecrease={portions > PORTIONS_MIN}
+            canIncrease={portions < PORTIONS_MAX} onDecrease={handleDecrement} onIncrease={handleIncrement}>
+            <span className="min-w-8 text-center font-semibold tabular-nums" aria-live="polite">{portions}</span>
+          </ServingStepper>
         </div>
-
-        {/* Séparateur */}
-        <div className="h-px bg-border mx-4" />
 
         {/* Ingrédients */}
         <div className="px-4 py-3">
@@ -133,15 +112,15 @@ export function RecipeChatCard({
         {/* Boutons d'action */}
         <div className="px-4 py-3">
           {card.status === 'proposed' && (
-            <Button className="w-full" onClick={handleCreate} disabled={isSaving}>
+            <Button className="h-auto min-h-11 w-full whitespace-normal" onClick={handleCreate} loading={isSaving}>
               {card.isUpdate ? 'Mettre à jour la recette' : 'Créer la recette'}
             </Button>
           )}
 
           {card.status === 'saved' && (
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <Button
-                className="flex-1"
+                className="col-span-2 h-auto min-h-11 min-w-0 whitespace-normal"
                 onClick={() => onStartCooking(card.id!, portions)}
               >
                 <ChefHat className="h-4 w-4" />
@@ -149,20 +128,31 @@ export function RecipeChatCard({
               </Button>
               <Button
                 variant="outline"
-                size="icon"
+                className="h-auto min-h-11 min-w-0 gap-1 px-1"
                 aria-label="Voir la recette"
                 onClick={() => onOpenDetail(card.id!)}
               >
-                <ExternalLink className="h-4 w-4" />
+                <BookOpen aria-hidden="true" /> Fiche
               </Button>
+              {card.id && <>
+                <Button ref={exportButton} variant="outline" aria-haspopup="dialog"
+                  className="h-auto min-h-11 min-w-0 gap-1 px-1"
+                  onClick={() => setExportOpen(true)}>
+                  <UtensilsCrossed aria-hidden="true" /> Cookidoo
+                </Button>
+                {exportOpen !== null && <Suspense fallback={<p role="status" className="col-span-2 text-sm text-muted-foreground">Ouverture de Cookidoo…</p>}>
+                  <CookidooDialog key={card.id} recipeId={card.id} showTrigger="external" open={exportOpen}
+                    onOpenChange={setExportOpen} returnFocus={exportButton} />
+                </Suspense>}
+              </>}
             </div>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* Astuce */}
       {card.tip && (
-        <div className="rounded-xl bg-card border border-border px-4 py-3 text-sm text-muted-foreground">
+        <div className="rounded-2xl border border-accent/60 bg-accent/10 px-4 py-3 text-sm text-foreground">
           <span className="font-medium text-foreground">Astuce : </span>
           {card.tip}
         </div>

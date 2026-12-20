@@ -1,31 +1,35 @@
 import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-/** Secours hors route pour les erreurs React qui échappent au data router. */
-export function AppErrorFallback() {
+/** Écran de secours commun, utilisable même en dehors du routeur. */
+export function AppErrorFallback({ updateAvailable = false, onHome = () => window.location.assign('/home') }: {
+  updateAvailable?: boolean;
+  onHome?: () => void;
+} = {}) {
+  const Icon = updateAvailable ? RefreshCw : AlertTriangle;
   return (
     <div
       role="alert"
-      className="min-h-dvh flex flex-col items-center justify-center gap-6 p-6 text-center bg-background"
+      className="min-h-dvh flex items-center justify-center px-4 py-[max(1.5rem,env(safe-area-inset-top),env(safe-area-inset-bottom))] text-center bg-background"
     >
-      <div className="flex flex-col items-center gap-3">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
-          <AlertTriangle className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
+      <div className="w-full max-w-sm rounded-3xl border bg-card p-5 text-card-foreground shadow-[var(--shadow-card)] sm:p-7">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+          <Icon className="h-6 w-6 text-primary" aria-hidden="true" />
         </div>
-        <h1 className="text-xl font-semibold text-foreground">Une erreur est survenue</h1>
-        <p className="max-w-sm text-sm text-muted-foreground">
-          Quelque chose s&apos;est mal passé. Vous pouvez actualiser la page ou revenir à l&apos;accueil.
+        <h1 className="text-balance text-3xl leading-tight">{updateAvailable ? 'Nouvelle version disponible' : 'Une erreur est survenue'}</h1>
+        <p className="mt-2 text-pretty text-sm leading-relaxed text-muted-foreground">
+          {updateAvailable
+            ? 'Actualisez la page pour ouvrir la dernière version de Grimoire.'
+            : 'Actualisez la page pour réessayer ou revenez à l’accueil.'}
         </p>
-      </div>
-      <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
-        <Button className="flex-1" onClick={() => window.location.reload()}>
-          <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-          Actualiser
-        </Button>
-        <Button variant="outline" className="flex-1" onClick={() => window.location.assign('/home')}>
-          <Home className="mr-2 h-4 w-4" aria-hidden="true" />
-          Accueil
-        </Button>
+        <div className="mt-6 grid gap-2 sm:grid-cols-2">
+          <Button onClick={() => window.location.reload()}>
+            <RefreshCw aria-hidden="true" /> Actualiser
+          </Button>
+          <Button variant="outline" onClick={onHome}>
+            <Home aria-hidden="true" /> Accueil
+          </Button>
+        </div>
       </div>
     </div>
   );

@@ -213,36 +213,40 @@ All colors MUST be HSL.
 */
 
 @layer base {
-  :root {
-    --background: 48 100% 96.0784%;
-    --foreground: 222.2 84% 4.9%;
+  :root, .grimoire-light {
+    --background: 44 60% 97%;
+    --foreground: 144 23% 15%;
 
-    --card: 50 56% 96%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card: 42 100% 99%;
+    --card-foreground: 144 23% 15%;
 
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
 
-    --primary: 88 61.165% 20.1961%; /* #617b47 - Vert sauge foncé */
+    --primary: 145 36% 25%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 86 68.9655% 22.7451%; /* #abba6a - Vert olive clair */
+    --secondary: 94 26% 30%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 71 39% 90%; /* Version claire de #abba6a */
-    --muted-foreground: 96 27% 30%;
+    --muted: 86 26% 90%;
+    --muted-foreground: 133 13% 34%;
 
-    --accent: 43 92% 56%; /* #f6b827 - Jaune doré */
+    --accent: 40 91% 65%;
     --accent-foreground: 0 0% 10%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 7 61% 40%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 71 25% 85%; /* Bordure olive subtile */
-    --input: 71 25% 90%;
-    --ring: 96 27% 38%; /* Même que primary */
+    --border: 83 19% 83%;
+    --input: 110 11% 52%;
+    --ring: 145 36% 32%;
 
     --radius: 0.5rem;
+
+    /* Profondeur partagée, douce au repos et lisible à l'interaction. */
+    --shadow-card: 0 1px 2px hsl(96 20% 18% / 0.08), 0 5px 18px hsl(96 20% 18% / 0.045);
+    --shadow-elevated: 0 8px 24px hsl(96 20% 18% / 0.14), 0 2px 6px hsl(96 20% 18% / 0.08);
 
     /* Courbes d'easing partagées (transitions de page, morph, micro-interactions) */
     --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
@@ -266,33 +270,33 @@ All colors MUST be HSL.
   }
 
   .dark {
-    --background: 120 8% 10%; /* Fond vert très sombre */
-    --foreground: 45 30% 92%; /* Texte crème chaud */
+    --background: 139 15% 10%;
+    --foreground: 44 41% 92%;
 
-    --card: 120 6% 14%; /* Cartes légèrement plus claires */
-    --card-foreground: 45 30% 92%;
+    --card: 138 13% 14%;
+    --card-foreground: 44 41% 92%;
 
     --popover: 120 8% 12%;
     --popover-foreground: 45 30% 92%;
 
-    --primary: 96 35% 50%; /* Vert sauge plus lumineux pour dark */
-    --primary-foreground: 0 0% 0%; /* Texte lisible sur le vert primaire en mode sombre */
+    --primary: 126 32% 73%;
+    --primary-foreground: 140 32% 11%;
 
-    --secondary: 86 40% 40%; /* Vert olive adapté */
-    --secondary-foreground: 45 30% 95%;
+    --secondary: 80 37% 71%;
+    --secondary-foreground: 140 32% 11%;
 
-    --muted: 120 6% 20%; /* Fond muted plus visible */
-    --muted-foreground: 45 15% 65%; /* Texte muted plus lisible */
+    --muted: 130 12% 21%;
+    --muted-foreground: 90 16% 74%;
 
-    --accent: 43 95% 58%; /* Jaune doré plus vif pour dark */
+    --accent: 40 88% 64%;
     --accent-foreground: 0 0% 8%;
 
-    --destructive: 0 70% 45%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 9 78% 74%;
+    --destructive-foreground: 4 42% 13%;
 
-    --border: 120 8% 22%; /* Bordures plus visibles */
-    --input: 120 8% 18%;
-    --ring: 96 35% 55%;
+    --border: 129 10% 29%;
+    --input: 110 10% 52%;
+    --ring: 126 32% 73%;
 
     --sidebar-background: 120 8% 10%;
     --sidebar-foreground: 45 30% 92%;
@@ -302,6 +306,9 @@ All colors MUST be HSL.
     --sidebar-accent-foreground: 45 30% 92%;
     --sidebar-border: 120 8% 20%;
     --sidebar-ring: 96 35% 55%;
+
+    --shadow-card: 0 1px 2px hsl(0 0% 0% / 0.28), 0 5px 18px hsl(0 0% 0% / 0.2);
+    --shadow-elevated: 0 8px 24px hsl(0 0% 0% / 0.42), 0 2px 6px hsl(0 0% 0% / 0.24);
   }
 }
 
@@ -321,13 +328,141 @@ All colors MUST be HSL.
   }
 
   body {
-    @apply bg-background text-foreground font-crimson;
+    @apply bg-background text-foreground font-sans;
     min-height: 100dvh;
     min-height: -webkit-fill-available;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, h4, h5, h6 {
     @apply font-solitreo;
+  }
+}
+
+/* Sonner injecte ses styles hors des couches Tailwind. */
+.grimoire-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  --normal-bg: hsl(var(--card));
+  --normal-text: hsl(var(--card-foreground));
+  --normal-border: hsl(var(--border));
+  border-radius: 1rem;
+  box-shadow: var(--shadow-elevated);
+  font-family: var(--font-sans, system-ui);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.grimoire-toaster[data-sonner-toaster] [data-sonner-toast] [data-description] {
+  color: hsl(var(--muted-foreground));
+}
+
+.grimoire-toaster[data-sonner-toaster] [data-sonner-toast] [data-button] {
+  min-height: 2.75rem;
+  height: auto;
+  max-width: 100%;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.75rem;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: 0.875rem;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+.grimoire-toaster[data-sonner-toaster] [data-sonner-toast] [data-cancel] {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+@media (max-width: 600px) {
+  .grimoire-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+    flex-wrap: wrap;
+    padding: 0.75rem;
+  }
+  .grimoire-toaster[data-sonner-toaster] [data-sonner-toast] [data-content] {
+    flex-basis: calc(100% - 2rem);
+  }
+  .grimoire-toaster[data-sonner-toaster] [data-sonner-toast] [data-button] {
+    margin: 0;
+    flex: 1 1 auto;
+  }
+}
+
+/* Le clavier iOS réduit le viewport visuel indépendamment du viewport CSS. */
+.grimoire-modal {
+  --modal-top: max(1rem, env(safe-area-inset-top));
+  --modal-bottom: max(1rem, var(--app-safe-area-bottom, env(safe-area-inset-bottom)));
+  --modal-space: calc(var(--app-vh, 100dvh) - var(--modal-top) - var(--modal-bottom));
+  top: calc(var(--app-vh-top, 0px) + var(--modal-top) + var(--modal-space) / 2);
+  max-height: var(--modal-space);
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .grimoire-tab[data-state="active"] {
+    animation: grimoire-fade 150ms var(--ease-standard);
+  }
+  .grimoire-loading {
+    animation: grimoire-fade 180ms ease-out 120ms backwards;
+  }
+}
+
+@keyframes grimoire-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Garder la cuisson dans la zone visible au retour du clavier de Chef. */
+.grimoire-cooking {
+  top: var(--app-vh-top, 0px);
+  height: var(--app-vh, 100dvh);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  overscroll-behavior: contain;
+}
+
+.grimoire-cooking button:enabled:active {
+  filter: brightness(0.94);
+}
+
+@media (max-height: 480px) {
+  .grimoire-step { padding-block: 0.375rem; }
+  .grimoire-step > [role="status"] { margin-bottom: 0.25rem; }
+  .grimoire-step h2 { font-size: 1.375rem; margin-bottom: 0.25rem; }
+  .grimoire-durations { margin-top: 0.375rem; }
+  .grimoire-cooking > header { padding-block: 0; }
+  .grimoire-cooking > nav { padding-block: 0.125rem; }
+  .grimoire-cooking > header + nav + div[aria-live] { display: none; }
+}
+
+[data-grimoire-keyboard] .grimoire-composer { padding-block: 0.25rem; }
+[data-grimoire-keyboard] .grimoire-composer textarea { max-height: 4.5rem; }
+[data-grimoire-keyboard] .grimoire-composer img { width: 3rem; height: 3rem; }
+
+@media (min-width: 600px) and (max-height: 480px) {
+  .grimoire-step > div:has(> .grimoire-durations) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 11rem;
+    column-gap: 1rem;
+    align-content: start;
+  }
+  .grimoire-step .grimoire-durations {
+    grid-area: 1 / 2 / span 4;
+    align-self: start;
+    justify-content: center;
   }
 }
 

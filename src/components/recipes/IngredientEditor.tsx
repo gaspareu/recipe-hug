@@ -45,71 +45,52 @@ export function IngredientEditor({ ingredients, onChange }: IngredientEditorProp
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-end">
-        <Button type="button" variant="outline" size="sm" onClick={addIngredient}>
-          <Plus className="mr-1 h-4 w-4" />
-          Ajouter
-        </Button>
-      </div>
-      
-      {ingredients.length === 0 && (
-        <p className="text-sm text-muted-foreground py-4 text-center border border-dashed rounded-lg">
-          Aucun ingrédient. Cliquez sur "Ajouter" pour commencer.
-        </p>
-      )}
-      
-      <div className="space-y-2">
-        {ingredients.map((ingredient, index) => (
-          <div key={index} className="grid grid-cols-1 gap-1.5 p-2 border rounded-lg bg-muted/30 sm:flex sm:items-center sm:gap-2">
-            {/* Ligne 1 mobile : Nom (full-width) */}
-            <Input
-              placeholder="Nom"
-              value={ingredient.name}
-              onChange={(e) => updateIngredient(index, 'name', e.target.value)}
-              className="w-full sm:flex-1"
-            />
-            {/* Ligne 2 mobile : Qté + Unité + Catégorie + Supprimer */}
-            <div className="flex items-center gap-1.5 sm:contents">
-              <Input
-                type="number"
-                placeholder="Qté"
-                value={ingredient.quantity}
-                onChange={(e) => updateIngredient(index, 'quantity', parseFloat(e.target.value) || 0)}
-                className="w-20 shrink-0"
-              />
-              <Select value={ingredient.unit} onValueChange={(v) => updateIngredient(index, 'unit', v)}>
-                <SelectTrigger className="w-28 shrink-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {units.map((unit) => (
-                    <SelectItem key={unit} value={unit}>{unit}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={ingredient.category || 'Autre'} onValueChange={(v) => updateIngredient(index, 'category', v)}>
-                <SelectTrigger className="flex-1 sm:w-32 sm:flex-none">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map((cat) => (
-                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => removeIngredient(index)}
-                className="h-11 w-11 shrink-0 text-destructive sm:h-8 sm:w-8"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
+      {!ingredients.length && <p className="text-sm text-muted-foreground">Aucun ingrédient pour le moment.</p>}
+      {ingredients.map((ingredient, index) => (
+        <div key={index} role="group" aria-label={`Ingrédient ${index + 1}`}
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-2 rounded-2xl border bg-muted/30 p-3 sm:grid-cols-[1fr_1.2fr_1.6fr]">
+          <div className="col-span-full flex min-w-0 items-center gap-2">
+            <Input placeholder="Nom" aria-label={`Nom de l'ingrédient ${index + 1}`}
+              value={ingredient.name} className="min-w-0 flex-1 font-medium"
+              onChange={event => updateIngredient(index, 'name', event.target.value)} />
+            <Button type="button" variant="ghost" size="icon"
+              aria-label={`Supprimer l'ingrédient ${index + 1}`}
+              className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => removeIngredient(index)}>
+              <Trash2 />
+            </Button>
           </div>
-        ))}
-      </div>
+          <Input type="number" step="any" inputMode="decimal" placeholder="Qté"
+            aria-label={`Quantité de l'ingrédient ${index + 1}`}
+            value={ingredient.quantity} className="min-w-0 tabular-nums"
+            onChange={event => updateIngredient(index, 'quantity', parseFloat(event.target.value) || 0)} />
+          <Select value={ingredient.unit} onValueChange={value => updateIngredient(index, 'unit', value)}>
+            <SelectTrigger aria-label={`Unité de l'ingrédient ${index + 1}`}>
+              <SelectValue placeholder="Unité" />
+            </SelectTrigger>
+            <SelectContent>
+              {ingredient.unit && !units.includes(ingredient.unit) && (
+                <SelectItem value={ingredient.unit}>{ingredient.unit}</SelectItem>
+              )}
+              {units.map(unit => <SelectItem key={unit} value={unit}>{unit}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={ingredient.category || 'Autre'} onValueChange={value => updateIngredient(index, 'category', value)}>
+            <SelectTrigger className="col-span-2 sm:col-span-1" aria-label={`Catégorie de l'ingrédient ${index + 1}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ingredient.category && !categories.includes(ingredient.category) && (
+                <SelectItem value={ingredient.category}>{ingredient.category}</SelectItem>
+              )}
+              {categories.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      ))}
+      <Button type="button" variant="outline" className="w-full border-dashed" onClick={addIngredient}>
+        <Plus /> Ajouter un ingrédient
+      </Button>
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
-import { Loader2, ChefHat } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Separator } from '@/components/ui/separator';
 
@@ -176,27 +176,24 @@ export default function Auth() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div role="status" className="min-h-dvh flex items-center justify-center bg-background">
+        <span className="sr-only">Vérification de la connexion…</span>
+        <Loader2 aria-hidden="true" className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-background p-4">
+    <main className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-background px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]">
       {sharedBy && sharedRecipe && (
-        <div className="fixed top-0 left-0 right-0 bg-primary text-primary-foreground text-center px-4 py-3 text-sm font-medium z-50">
-          {sharedBy} t'a partagé la recette <span className="font-bold">"{sharedRecipe}"</span>. Crée un compte pour la voir.
+        <div className="w-full max-w-md rounded-2xl bg-primary/10 px-4 py-3 text-center text-sm font-medium [overflow-wrap:anywhere]">
+          {sharedBy} a partagé la recette « <strong>{sharedRecipe}</strong> » avec vous. Connectez-vous ou créez un compte pour la voir.
         </div>
       )}
-      <Card className="w-full max-w-md" style={sharedBy && sharedRecipe ? { marginTop: '3rem' } : undefined}>
+      <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
-              <ChefHat className="h-6 w-6 text-primary" />
-            </div>
-          </div>
-          <h1 className="text-2xl font-semibold leading-none tracking-tight text-foreground">Mes Recettes</h1>
+          <img src="/brand/recipe-book-logo.png" alt="" className="mx-auto mb-2 size-16 object-contain" />
+          <h1 className="font-solitreo text-3xl font-semibold leading-tight text-foreground">Mes Recettes</h1>
           <CardDescription>Connectez-vous pour gérer vos recettes</CardDescription>
         </CardHeader>
 
@@ -206,11 +203,9 @@ export default function Auth() {
             variant="outline"
             className="w-full"
             onClick={handleGoogleSignIn}
-            disabled={googleLoading}
+            loading={googleLoading}
           >
-            {googleLoading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
+            {!googleLoading && (
               <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/>
                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -256,8 +251,7 @@ export default function Auth() {
                   </p>
                 </CardContent>
                 <CardFooter className="flex flex-col gap-2">
-                  <Button type="submit" className="w-full" disabled={isSubmitting}>
-                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  <Button type="submit" className="w-full" loading={isSubmitting}>
                     Envoyer le lien
                   </Button>
                   <Button 
@@ -289,12 +283,12 @@ export default function Auth() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2">
                       <Label htmlFor="login-password">Mot de passe</Label>
                       <Button 
                         type="button"
                         variant="link" 
-                        className="px-0 h-auto text-xs text-muted-foreground"
+                        className="px-0 min-h-11 text-sm text-muted-foreground"
                         onClick={() => {
                           setError(null);
                           setShowResetForm(true);
@@ -314,8 +308,7 @@ export default function Auth() {
                   </div>
                 </CardContent>
                 <CardFooter>
-                  <Button type="submit" className="w-full" disabled={isSubmitting}>
-                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  <Button type="submit" className="w-full" loading={isSubmitting}>
                     Se connecter
                   </Button>
                 </CardFooter>
@@ -361,8 +354,7 @@ export default function Auth() {
                 </div>
               </CardContent>
               <CardFooter>
-                <Button type="submit" className="w-full" disabled={isSubmitting}>
-                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button type="submit" className="w-full" loading={isSubmitting}>
                   Créer un compte
                 </Button>
               </CardFooter>

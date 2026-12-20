@@ -23,7 +23,7 @@ export function RecipePairings({ recipe, servings }: { recipe: Recipe; servings?
   return <Card className="rounded-none border-0 bg-transparent shadow-none">
     <CardHeader><CardTitle role="heading" aria-level={2} className="font-solitreo text-2xl font-normal">{complete ? 'Ajouter un accompagnement' : 'Avec quoi les servir ?'}</CardTitle></CardHeader>
     <CardContent className="space-y-3">
-      <p className="text-sm text-muted-foreground">Des suggestions issues de votre Livre. Choisissez une fiche, puis ajustez la composition avant de l’enregistrer.</p>
+      <p className="text-sm text-muted-foreground">Des suggestions issues de votre Livre. Choisissez une recette, puis ajustez la composition avant de l’enregistrer.</p>
       {isPending && <p className="text-sm">Recherche d’accords…</p>}
       {isError && <p className="text-sm text-muted-foreground">Suggestions indisponibles pour le moment. Vous pouvez composer manuellement.</p>}
       {!isPending && !isError && suggestions.length === 0 && <p className="text-sm text-muted-foreground">Aucun accord vérifié dans le Livre pour le moment.</p>}

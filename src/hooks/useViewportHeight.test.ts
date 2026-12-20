@@ -61,17 +61,20 @@ describe('useViewportHeight', () => {
 
     expect(readVar(APP_VIEWPORT_HEIGHT_VAR)).toBe('516px');
     expect(readVar(APP_SAFE_AREA_BOTTOM_VAR)).toBe('0px');
+    expect(document.documentElement).toHaveAttribute('data-grimoire-keyboard');
   });
 
   it('conserve la safe-area quand le clavier est fermé', () => {
     renderHook(() => useViewportHeight());
 
     expect(readVar(APP_SAFE_AREA_BOTTOM_VAR)).toBe('');
+    expect(document.documentElement).not.toHaveAttribute('data-grimoire-keyboard');
 
     viewport.emitResize(700);
     flushFrames();
 
     expect(readVar(APP_SAFE_AREA_BOTTOM_VAR)).toBe('');
+    expect(document.documentElement).not.toHaveAttribute('data-grimoire-keyboard');
   });
 
   it('suit le décalage du viewport visuel quand iOS fait défiler la page', () => {
@@ -99,6 +102,7 @@ describe('useViewportHeight', () => {
 
     expect(readVar(APP_VIEWPORT_HEIGHT_VAR)).toBe('852px');
     expect(readVar(APP_SAFE_AREA_BOTTOM_VAR)).toBe('');
+    expect(document.documentElement).not.toHaveAttribute('data-grimoire-keyboard');
   });
 
   it('nettoie les variables et les écouteurs au démontage', () => {
@@ -110,6 +114,7 @@ describe('useViewportHeight', () => {
     expect(readVar(APP_VIEWPORT_HEIGHT_VAR)).toBe('');
     expect(readVar(APP_VIEWPORT_TOP_VAR)).toBe('');
     expect(readVar(APP_SAFE_AREA_BOTTOM_VAR)).toBe('');
+    expect(document.documentElement).not.toHaveAttribute('data-grimoire-keyboard');
     expect(removeSpy).toHaveBeenCalledWith('resize', expect.any(Function));
     expect(removeSpy).toHaveBeenCalledWith('scroll', expect.any(Function));
   });
