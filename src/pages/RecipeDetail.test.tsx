@@ -116,6 +116,18 @@ beforeEach(() => {
 });
 
 describe('RecipeDetail — assistant contextualisé', () => {
+  it.each([['Ingrédients', 'ingredients'], ['Préparation', 'preparation']])(
+    'place le focus sur la section %s depuis le raccourci mobile',
+    (name, id) => {
+      renderPage();
+      const section = document.getElementById(id)!;
+      section.scrollIntoView = vi.fn();
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(section).toHaveFocus();
+      expect(section.scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+    },
+  );
+
   it('propose Chef directement à côté du mode cuisine', () => {
     renderPage();
 

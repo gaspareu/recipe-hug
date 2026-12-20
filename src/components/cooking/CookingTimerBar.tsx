@@ -1,4 +1,4 @@
-import { Timer, BellRing, Pause, Play, Check, Users, ChevronDown } from 'lucide-react';
+import { Timer, BellRing, Pause, Play, Check, ListChecks, ChefHat } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatTimer, type CookingTimer } from '@/hooks/useCookingTimers';
 
@@ -29,18 +29,18 @@ function TimerPill({ timer, onToggle, onDismiss }: TimerPillProps) {
       )}
     >
       {timer.done
-        ? <BellRing className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+        ? <BellRing className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         : <Timer className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
       <span className="min-w-0">
-        <span className={cn('block font-mono text-sm font-bold tabular-nums leading-none', timer.done ? 'text-accent' : 'text-foreground')}>
+        <span className={cn('block font-mono text-sm font-bold tabular-nums leading-none', timer.done ? 'text-primary' : 'text-foreground')}>
           {formatTimer(timer.remaining)}
         </span>
-        <span className="block max-w-16 truncate text-[10px] font-bold uppercase leading-tight tracking-wide text-muted-foreground">
+        <span className="block max-w-24 truncate text-[11px] font-bold uppercase leading-tight tracking-wide text-muted-foreground">
           {timer.done ? 'Terminé' : timer.label}
         </span>
       </span>
       {timer.done
-        ? <Check className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+        ? <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
         : timer.running
           ? <Pause className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           : <Play className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
@@ -50,13 +50,12 @@ function TimerPill({ timer, onToggle, onDismiss }: TimerPillProps) {
 
 interface CookingTimerBarProps {
   timers: CookingTimer[];
-  servings: number;
-  onOpenIngredients: () => void;
   onToggle: (id: string) => void;
   onDismiss: (id: string) => void;
 }
 
-export function CookingTimerBar({ timers, servings, onOpenIngredients, onToggle, onDismiss }: CookingTimerBarProps) {
+export function CookingTimerBar({ timers, onToggle, onDismiss }: CookingTimerBarProps) {
+  if (!timers.length) return null;
   return (
     <div className="shrink-0 border-b border-t border-border bg-muted/20">
       <div className="flex min-h-14 items-center gap-1.5 px-3.5 py-1.5">
@@ -65,17 +64,39 @@ export function CookingTimerBar({ timers, servings, onOpenIngredients, onToggle,
             <TimerPill key={timer.id} timer={timer} onToggle={onToggle} onDismiss={onDismiss} />
           ))}
         </div>
-        <button
-          type="button"
-          onClick={onOpenIngredients}
-          className="flex h-11 shrink-0 touch-manipulation cursor-pointer items-center gap-1.5 rounded-xl px-2.5 font-crimson text-sm font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          aria-label={`Ajuster les quantités pour ${servings} portion${servings > 1 ? 's' : ''}`}
-        >
-          <Users className="h-4 w-4 text-primary" aria-hidden="true" />
-          <span>{servings} portion{servings > 1 ? 's' : ''}</span>
-          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-        </button>
       </div>
+    </div>
+  );
+}
+
+interface CookingToolsProps {
+  servings: number;
+  onOpenIngredients: () => void;
+  onOpenChat: () => void;
+  context?: string;
+}
+
+export function CookingTools({ servings, onOpenIngredients, onOpenChat, context }: CookingToolsProps) {
+  const portions = `${servings} portion${servings > 1 ? 's' : ''}`;
+  return (
+    <div className="grid shrink-0 grid-cols-2 divide-x divide-border border-t bg-card pb-[env(safe-area-inset-bottom)]">
+      <button type="button" onClick={onOpenIngredients}
+        className="flex min-h-14 min-w-0 touch-manipulation items-center justify-center gap-2 px-2 py-1 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        aria-label={`Ingrédients · Ajuster les quantités pour ${portions}`}>
+        <ListChecks className="size-5 shrink-0 text-primary" aria-hidden="true" />
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold">Ingrédients</span>
+          <span className="block truncate text-xs tabular-nums text-muted-foreground">{portions}</span>
+        </span>
+      </button>
+      <button type="button" onClick={onOpenChat}
+        className="flex min-h-14 min-w-0 touch-manipulation items-center justify-center gap-2 px-2 py-1 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        <ChefHat className="size-5 shrink-0 text-primary" aria-hidden="true" />
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold">Chef</span>
+          <span className="block truncate text-xs text-muted-foreground">{context ?? 'Poser une question'}</span>
+        </span>
+      </button>
     </div>
   );
 }

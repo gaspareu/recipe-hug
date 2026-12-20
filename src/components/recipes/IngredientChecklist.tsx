@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
-import { CheckCheck, RotateCcw } from 'lucide-react';
+import { ProgressTrack } from '@/components/ui/progress-track';
+import { CheckCheck, ChevronDown, RotateCcw } from 'lucide-react';
 import { Ingredient } from '@/types/recipe';
 import {
   Collapsible,
@@ -34,14 +35,9 @@ export function useIngredientChecklist(ingredients: Ingredient[], recipeId?: str
     }
   });
 
-  const allChecked = useMemo(() => {
-    if (ingredients.length === 0) return false;
-    return ingredients.every((_, index) => {
-      const ingredient = ingredients[index];
-      const key = `${index}-${ingredient.name}`;
-      return checked[key];
-    });
-  }, [ingredients, checked]);
+  const checkedCount = useMemo(() => ingredients.reduce((count, ingredient, index) =>
+    count + (checked[`${index}-${ingredient.name}`] ? 1 : 0), 0), [ingredients, checked]);
+  const allChecked = ingredients.length > 0 && checkedCount === ingredients.length;
 
   const updateChecked = (newState: CheckedState) => {
     setChecked(newState);
@@ -72,6 +68,7 @@ export function useIngredientChecklist(ingredients: Ingredient[], recipeId?: str
 
   return {
     allChecked,
+    checkedCount,
     checkAll,
     uncheckAll,
     toggleChecked,
@@ -206,15 +203,8 @@ function CategoryGroup({
   return (
     <Collapsible open={isOpen} onOpenChange={onToggle}>
       <CollapsibleTrigger className="flex min-h-11 items-center gap-1.5 w-full text-left group">
-        <span
-          className={cn(
-            "text-sm font-medium text-primary transition-transform duration-200",
-            isOpen ? "rotate-0" : "-rotate-90"
-          )}
-        >
-          ▼
-        </span>
-        <span className="text-sm font-medium text-primary border-b border-dashed border-primary/30 flex-1">
+        <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-primary motion-safe:transition-transform", !isOpen && "-rotate-90")} />
+        <span className="min-w-0 flex-1 text-sm font-semibold text-primary [overflow-wrap:anywhere]">
           {category}
         </span>
         <span className="text-xs text-muted-foreground">
@@ -222,8 +212,8 @@ function CategoryGroup({
         </span>
       </CollapsibleTrigger>
 
-      <CollapsibleContent className="mt-2">
-        <ul className="space-y-1 pl-6">
+      <CollapsibleContent className="mt-0">
+        <ul className="divide-y divide-border/60">
           {ingredients.map((ingredient) => {
             const key = `${ingredient._index}-${ingredient.name}`;
             return (
@@ -276,7 +266,7 @@ export function IngredientChecklistWithHeader({
   recipeId?: string;
   renderHeader?: (toggleButton: React.ReactNode) => React.ReactNode;
 }) {
-  const { allChecked, checkAll, uncheckAll, toggleChecked, isChecked } = useIngredientChecklist(ingredients, recipeId);
+  const { allChecked, checkedCount, checkAll, uncheckAll, toggleChecked, isChecked } = useIngredientChecklist(ingredients, recipeId);
   const groupedIngredients = useGroupedIngredients(ingredients);
   const { openCategories, toggleCategory } = useCategoryState(
     groupedIngredients.map(g => g.category)
@@ -293,7 +283,13 @@ export function IngredientChecklistWithHeader({
   return (
     <>
       {renderHeader?.(toggleButton)}
-      <div className={cn("space-y-4", renderHeader && "px-6 pb-6")}>
+      {ingredients.length > 0 && <div className="flex items-center gap-3 pb-2">
+        <ProgressTrack count={checkedCount} total={ingredients.length} className="flex-1" />
+        <span role="status" className="text-sm tabular-nums text-muted-foreground">
+          {checkedCount} / {ingredients.length} <span className="sr-only">ingrédients cochés</span>
+        </span>
+      </div>}
+      <div className="space-y-2 pb-4">
         {groupedIngredients.map(({ category, ingredients: categoryIngredients }) => (
           <CategoryGroup
             key={category}

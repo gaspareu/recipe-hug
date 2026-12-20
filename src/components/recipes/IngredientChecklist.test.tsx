@@ -1,7 +1,7 @@
 import { renderHook, act, render, screen } from "@testing-library/react";
 import userEvent from '@testing-library/user-event';
 import type { Ingredient } from "@/types/recipe";
-import { useIngredientChecklist, IngredientChecklist } from "./IngredientChecklist";
+import { useIngredientChecklist, IngredientChecklist, IngredientChecklistWithHeader } from "./IngredientChecklist";
 
 const INGREDIENTS: Ingredient[] = [
   { name: "Sel", quantity: 1, unit: "pincée", category: "Épicerie" },
@@ -115,4 +115,18 @@ it('annonce le cochage et permet de préparer les ingrédients au clavier', asyn
   expect(checkbox).toBeChecked();
   await user.keyboard(' ');
   expect(checkbox).not.toBeChecked();
+});
+
+it('suit la progression même quand la catégorie est repliée', async () => {
+  const user = userEvent.setup();
+  render(<IngredientChecklistWithHeader ingredients={INGREDIENTS} renderHeader={toggle => toggle} />);
+  const progress = screen.getByRole('status');
+  expect(progress).toHaveTextContent('0 / 2');
+  await user.click(screen.getByRole('checkbox', { name: '1 pincée Sel' }));
+  await user.click(screen.getByRole('button', { name: /Épicerie/ }));
+  expect(progress).toHaveTextContent('1 / 2');
+  await user.click(screen.getByRole('button', { name: 'Tout cocher' }));
+  expect(progress).toHaveTextContent('2 / 2');
+  await user.click(screen.getByRole('button', { name: 'Tout décocher' }));
+  expect(progress).toHaveTextContent('0 / 2');
 });
