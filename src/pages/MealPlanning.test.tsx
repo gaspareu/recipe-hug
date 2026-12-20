@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { vi } from 'vitest';
 import MealPlanning from './MealPlanning';
 
-const fixtures = vi.hoisted(() => ({ recipes: [] as unknown[], compositions: [] as unknown[], entries: [{
+const fixtures = vi.hoisted(() => ({ remove: vi.fn(), recipes: [] as unknown[], compositions: [] as unknown[], entries: [{
   id: 'repas-1', day_of_week: 0, meal_type: 'lunch', recipe_id: 'recette-1', composition_id: null as string | null,
   recipe_title: 'Soupe de légumes', custom_meal: null, notes: null,
 }] }));
@@ -22,11 +22,12 @@ vi.mock('@/hooks/useMealPlans', () => ({
     isLoading: false,
   }),
   useAddMealPlan: () => ({ isPending: false, mutateAsync: vi.fn() }),
-  useDeleteMealPlan: () => ({ mutateAsync: vi.fn() }),
+  useDeleteMealPlan: () => ({ mutateAsync: fixtures.remove }),
 }));
 
 describe('Planning repas — navigation accessible', () => {
   beforeEach(() => {
+    fixtures.remove.mockReset();
     fixtures.recipes = [];
     fixtures.compositions = [];
     fixtures.entries = [{ id: 'repas-1', day_of_week: 0, meal_type: 'lunch', recipe_id: 'recette-1', composition_id: null, recipe_title: 'Soupe de légumes', custom_meal: null, notes: null }];
@@ -71,5 +72,20 @@ describe('Planning repas — navigation accessible', () => {
     await user.click(screen.getByRole('button', { name: 'Ouvrir la liste de courses' }));
     expect(screen.getByText('Carotte')).toBeInTheDocument();
     expect(screen.getByText('300 g')).toBeInTheDocument();
+  });
+
+  it('conserve le repas sur annulation et lance le retrait dès la confirmation', async () => {
+    const user = userEvent.setup();
+    const view = render(<QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter><MealPlanning /></MemoryRouter>
+    </QueryClientProvider>);
+    const remove = screen.getByRole('button', { name: /Supprimer Déjeuner du Lun .* : Soupe de légumes/ });
+    await user.click(remove);
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(fixtures.remove).not.toHaveBeenCalled();
+    await user.click(remove);
+    await user.click(screen.getByRole('button', { name: 'Retirer' }));
+    view.unmount();
+    expect(fixtures.remove).toHaveBeenCalledExactlyOnceWith('repas-1');
   });
 });

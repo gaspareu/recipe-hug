@@ -45,7 +45,7 @@ const AnimatedOutlet = () => {
   }, [pathname, navigationType]);
   const element = useOutlet();
   return (
-    <Suspense fallback={<RouteLoading label="Chargement de la page…" />}>
+    <Suspense fallback={<RouteLoading label="Chargement de la page…" pathname={pathname} />}>
       <div key={pathname} className="contents">{element}</div>
     </Suspense>
   );
@@ -65,6 +65,10 @@ const router = sentryCreateBrowserRouter([
     element: <RootLayout />,
     errorElement: <RouteError />,
     children: [
+      ...(import.meta.env.DEV ? [{
+        path: "/design-system",
+        lazy: async () => ({ Component: (await import("./pages/DesignSystem")).default }),
+      }] : []),
       { path: "/", element: <Navigate to="/home" replace /> },
       { path: "/auth", element: <PageTransition><Auth /></PageTransition> },
       {

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, ChevronLeft, ArrowRight, Check, Mic, ChefHat, ChevronUp } from 'lucide-react';
+import { X, ChevronLeft, ArrowRight, Check, Mic } from 'lucide-react';
 import type { Recipe } from '@/types/recipe';
 import { useCookingTimers } from '@/hooks/useCookingTimers';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { useRecipeChat, type RecipeChatSession } from '@/hooks/useRecipeChat';
 import { playChime } from '@/lib/playChime';
-import { CookingTimerBar } from './CookingTimerBar';
+import { CookingTimerBar, CookingTools } from './CookingTimerBar';
 import { CookingStepFocus } from './CookingStepFocus';
 import { CookingDone } from './CookingDone';
 import { CookingChatSheet } from './CookingChatSheet';
@@ -133,9 +133,9 @@ export function CookingMode({ recipe, onClose, initialServings, chatSession, onR
         >
           <X className="h-[19px] w-[19px]" aria-hidden="true" />
         </button>
-        <div className="px-2 text-center leading-tight">
+        <div className="min-w-0 px-2 text-center leading-tight">
           <div className="font-crimson text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-            Mode cuisson
+            Mode cuisine
           </div>
           <div className="mt-0.5 max-w-[200px] truncate font-solitreo text-lg text-foreground">{recipe.title}</div>
         </div>
@@ -143,15 +143,6 @@ export function CookingMode({ recipe, onClose, initialServings, chatSession, onR
             permanence, sans contrôle utilisateur). */}
         <span className="h-11 w-11" aria-hidden="true" />
       </header>
-
-      {/* Bande compacte : tous les minuteurs actifs et accès aux portions. */}
-      <CookingTimerBar
-        timers={timers}
-        servings={servings}
-        onOpenIngredients={() => setIngredientsOpen(true)}
-        onToggle={toggleTimer}
-        onDismiss={dismissTimer}
-      />
 
       {/* Corps */}
       <div className="relative min-h-0 flex-1">
@@ -169,9 +160,11 @@ export function CookingMode({ recipe, onClose, initialServings, chatSession, onR
         )}
       </div>
 
+      <CookingTimerBar timers={timers} onToggle={toggleTimer} onDismiss={dismissTimer} />
+
       {/* Navigation + micro */}
       {!done && currentStep && (
-        <div className="flex shrink-0 items-center gap-2.5 border-t border-border bg-background px-3.5 pb-2.5 pt-3">
+        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background px-3 py-2">
           <button
             onClick={prev}
             disabled={idx === 0}
@@ -182,7 +175,7 @@ export function CookingMode({ recipe, onClose, initialServings, chatSession, onR
           </button>
           <button
             onClick={next}
-            className="flex h-[54px] flex-1 touch-manipulation cursor-pointer items-center justify-center gap-2 rounded-2xl bg-primary font-crimson text-lg font-bold text-primary-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="flex min-h-[54px] min-w-0 flex-1 touch-manipulation cursor-pointer items-center justify-center gap-2 rounded-2xl bg-primary font-crimson text-base font-bold leading-tight text-primary-foreground min-[360px]:text-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             {idx === total - 1 ? 'Terminer' : 'Étape suivante'}
             {idx === total - 1
@@ -199,19 +192,7 @@ export function CookingMode({ recipe, onClose, initialServings, chatSession, onR
         </div>
       )}
 
-      {/* Accès au chat Chef (replié) */}
-      {!chatOpen && (
-        <button
-          onClick={() => openChat(false)}
-          className="flex w-full shrink-0 touch-manipulation cursor-pointer items-center gap-2.5 border-t border-border bg-card px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-primary/10">
-            <ChefHat className="h-[17px] w-[17px] text-primary" aria-hidden="true" />
-          </span>
-          <span className="flex-1 font-crimson text-[15.5px] text-muted-foreground">Une question ? Demandez à Chef…</span>
-          <ChevronUp className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-        </button>
-      )}
+      <CookingTools servings={servings} onOpenIngredients={() => setIngredientsOpen(true)} onOpenChat={() => openChat(false)} />
 
       <CookingChatSheet
         open={chatOpen}

@@ -1,3 +1,4 @@
+import { Card } from '@/components/ui/card';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, Camera, User, Sun, ChefHat, Webhook, Cpu, UtensilsCrossed } from 'lucide-react';
@@ -93,11 +94,11 @@ export default function Profile() {
           <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Retour" className="h-11 w-11">
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <h1 className="text-2xl font-bold text-foreground">Mon Profil</h1>
+          <h1 className="font-solitreo text-2xl font-bold text-foreground sm:text-3xl">Mon Profil</h1>
         </div>
 
         {/* Personal Information */}
-        <div className="rounded-2xl border border-border bg-card text-card-foreground shadow-xs p-6">
+        <Card className="p-4 sm:p-6">
           <div className="flex items-center gap-3 mb-6">
             <span className="text-primary"><User className="h-5 w-5" /></span>
             <div>
@@ -122,9 +123,9 @@ export default function Profile() {
                   className="absolute -bottom-1 -right-1 h-11 w-11 rounded-full"
                   aria-label="Changer la photo de profil"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={isUploading}
+                  loading={isUploading}
                 >
-                  <Camera className="h-4 w-4" />
+                  {!isUploading && <Camera aria-hidden="true" />}
                 </Button>
                 <input
                   ref={fileInputRef}
@@ -135,7 +136,7 @@ export default function Profile() {
                 />
               </div>
               <p className="text-sm text-muted-foreground">
-                {isUploading ? 'Téléchargement...' : 'Cliquez pour changer votre avatar'}
+                {isUploading ? 'Envoi de la photo…' : 'Utilisez l’icône pour changer votre photo.'}
               </p>
             </div>
 
@@ -162,16 +163,16 @@ export default function Profile() {
                 />
               </div>
 
-              <Button type="submit" className="w-full" disabled={isSaving || isLoading}>
-                <Save className="mr-2 h-4 w-4" />
+              <Button type="submit" className="w-full" loading={isSaving} disabled={isLoading}>
+                {!isSaving && <Save aria-hidden="true" />}
                 {isSaving ? 'Enregistrement...' : 'Enregistrer'}
               </Button>
             </form>
           </div>
-        </div>
+        </Card>
 
         {/* Theme Selector */}
-        <div className="rounded-2xl border border-border bg-card text-card-foreground shadow-xs p-6">
+        <Card className="p-4 sm:p-6">
           <div className="flex items-center gap-3 mb-4">
             <span className="text-primary"><Sun className="h-5 w-5" /></span>
             <div>
@@ -180,7 +181,7 @@ export default function Profile() {
             </div>
           </div>
           <ThemeSelectorContent />
-        </div>
+        </Card>
 
         {/* Culinary Preferences */}
         <CollapsibleSection
