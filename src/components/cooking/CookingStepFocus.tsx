@@ -134,7 +134,7 @@ export function CookingStepFocus({
   const missingIngredients = ingredients.filter(ingredient => !annotatedIngredients.has(ingredient));
 
   return (
-    <div ref={panel} className="flex h-full flex-col overflow-y-auto overscroll-contain px-4 py-4 min-[390px]:px-6">
+    <div ref={panel} className="grimoire-step flex h-full flex-col overflow-y-auto overscroll-contain px-4 py-4 min-[390px]:px-6">
       <Progress idx={idx} total={total} completedIndexes={completedIndexes} />
       <div key={idx} className="flex-1 animate-cook-fade-up [overflow-wrap:anywhere]">
         {title && <h2 className="mb-3 text-center font-solitreo text-2xl min-[390px]:text-3xl sm:text-4xl leading-tight text-primary text-pretty">
@@ -193,7 +193,7 @@ export function CookingStepFocus({
         )}
 
         {availableMinutes.length > 0 && (
-          <div className="mt-[18px] flex flex-wrap gap-2">
+          <div className="grimoire-durations mt-[18px] flex flex-wrap gap-2">
             {availableMinutes.map((min, i) => (
               <TimerChip key={i} minutes={min} label={stepLabel} stepIndex={idx} onStart={onStartTimer} />
             ))}

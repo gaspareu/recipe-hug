@@ -9,7 +9,6 @@ const { mockUseRecipeChat, mockRequestWakeLock, mockCookingChatSheet } = vi.hois
   mockCookingChatSheet: vi.fn(),
 }));
 
-
 vi.mock('@/hooks/useWakeLock', () => ({
   useWakeLock: () => ({ request: mockRequestWakeLock }),
 }));
@@ -21,6 +20,7 @@ vi.mock('./CookingChatSheet', () => ({
     mockCookingChatSheet(props);
     return (
       <div>
+        <button type="button" onClick={() => props.onStartCooking?.('r1', 4)}>Relancer avec Chef</button>
         <button type="button" onClick={props.resetChat}>Réinitialiser Chef</button>
         <button type="button" onClick={() => props.onStartCooking?.('r2', 3)}>Cuisiner une autre recette</button>
       </div>
@@ -95,6 +95,36 @@ describe('CookingMode — quantités', () => {
     second.unmount();
     render(view);
     expect(screen.getByText('Étape 1 sur 2')).toBeInTheDocument();
+  });
+
+  it('relance la recette terminée depuis Chef', () => {
+    render(<CookingMode recipe={recipe} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Terminer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Relancer avec Chef' }));
+    expect(screen.getByText('Étape 1 sur 1')).toBeInTheDocument();
+  });
+
+  it('retient les portions seules dès la première étape', () => {
+    const view = <CookingMode recipe={recipe} onClose={vi.fn()} />;
+    const first = render(view);
+    fireEvent.click(screen.getByRole('button', { name: /Ingrédients · Ajuster/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Augmenter les portions' }));
+    first.unmount();
+    render(view);
+    expect(screen.getByText('5 portions')).toBeInTheDocument();
+  });
+
+  it('reprend les portions ajustées même si la fiche proposait une autre valeur', () => {
+    const view = <CookingMode recipe={recipe} initialServings={6} onClose={vi.fn()} />;
+    const first = render(view);
+    fireEvent.click(screen.getByRole('button', { name: /Ingrédients · Ajuster/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Augmenter les portions' }));
+    fireEvent.click(screen.getByRole('button', { name: '350 g Farine' }));
+    first.unmount();
+    render(view);
+    expect(screen.getByText('7 portions')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ingrédients · Ajuster/ }));
+    expect(screen.getByRole('button', { name: '350 g Farine' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('reprend les portions choisies, recalcule les quantités et ouvre la liste complète', () => {

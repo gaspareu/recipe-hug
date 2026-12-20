@@ -38,17 +38,15 @@ export function CookingMode({ recipe, onClose, initialServings, chatSession, onR
   );
   const total = sortedSteps.length;
 
-  const session = useCookingSession(recipe.id + ':' + recipe.updated_at, total);
+  const baseServings = recipe.servings && recipe.servings > 0 ? recipe.servings : DEFAULT_SERVINGS;
+  const startingServings = clampServings(initialServings ?? baseServings);
+  const session = useCookingSession(recipe.id + ':' + recipe.updated_at, total, startingServings);
   const [idx, setIdx] = useState(session.saved?.index ?? 0);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatAutoListen, setChatAutoListen] = useState(false);
   const [ingredientsOpen, setIngredientsOpen] = useState(false);
   const [checkedIngredientIndexes, setCheckedIngredientIndexes] = useState<Set<number>>(() => new Set(session.saved?.checked));
-  // Les recettes historiques sans nombre de portions utilisent le même défaut
-  // que leurs cartes dans le chat. Cela évite de doubler leurs quantités à
-  // l'ouverture (carte à 2 portions, base supposée à 1 auparavant).
-  const baseServings = recipe.servings && recipe.servings > 0 ? recipe.servings : DEFAULT_SERVINGS;
-  const [servings, setServings] = useState(() => clampServings(initialServings ?? session.saved?.servings ?? baseServings));
+  const [servings, setServings] = useState(session.saved?.servings ?? startingServings);
   const done = idx >= total;
 
   const scaledIngredients = useMemo(
@@ -92,6 +90,7 @@ export function CookingMode({ recipe, onClose, initialServings, chatSession, onR
   const startCookingFromChat = (recipeId: string, requestedServings: number) => {
     if (recipeId === recipe.id) {
       setServings(clampServings(requestedServings));
+      if (done) setIdx(0);
       setChatOpen(false);
       return;
     }

@@ -29,7 +29,7 @@ interface Props {
 export function ComposedCookingMode({ target, recipes, compositions, onClose }: Props) {
   const initialRun = useMemo(() => resolveCookingRun(target, recipes, compositions), [target, recipes, compositions]);
   const revision = initialRun.segments.map(s => s.recipe.id + ':' + s.recipe.updated_at).join(',');
-  const session = useCookingSession(target.type + ':' + target.id + ':' + revision, initialRun.steps.length);
+  const session = useCookingSession(target.type + ':' + target.id + ':' + revision, initialRun.steps.length, target.servings);
   const [servings, setServings] = useState(session.saved?.servings ?? target.servings);
   const [progress, setProgress] = useState<{ index: number; completed: Set<string> }>(() => ({
     index: session.saved?.index ?? 0,

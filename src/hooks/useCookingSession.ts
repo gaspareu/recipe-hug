@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { clearCookingSessions, COOKING_PREFIX, COOKING_MAX_AGE } from '@/lib/cooking-storage';
 import { z } from 'zod';
 import { useCookingTimers } from './useCookingTimers';
 import { useViewportHeight } from './useViewportHeight';
@@ -24,7 +25,7 @@ function readSession(key: string, count: number) {
   try {
     const saved = snapshot.parse(JSON.parse(sessionStorage.getItem(key) ?? 'null'));
     const age = Date.now() - saved.savedAt;
-    if (age < 0 || age > 48 * 3600_000 || saved.index > count ||
+    if (age < 0 || age > COOKING_MAX_AGE || saved.index > count ||
       saved.timers.some(timer => timer.stepIndex >= count || timer.leftMs > timer.total * 1000)) return null;
     return saved;
   } catch {
@@ -32,12 +33,13 @@ function readSession(key: string, count: number) {
   }
 }
 
-export function useCookingSession(id: string, count: number) {
+export function useCookingSession(id: string, count: number, startingServings: number) {
   useViewportHeight();
-  const key = 'grimoire:cooking:' + id + ':' + count;
+  useEffect(() => { clearCookingSessions(); }, []);
+  const key = COOKING_PREFIX + id + ':' + count;
   const [saved] = useState(() => readSession(key, count));
   const controls = useCookingTimers({ onTimerDone: playChime, initial: saved?.timers });
-  return { ...controls, saved, key };
+  return { ...controls, saved, key, startingServings };
 }
 
 // Sauvegarder les échéances, jamais le contenu des recettes ni les échanges avec Chef.
@@ -48,7 +50,7 @@ export function useCookingBackup(
   const { key, timers } = session;
   const active = timers.filter(t => !t.done).map(({ total, stepIndex, running, deadline, leftMs }) =>
     ({ total, stepIndex, running, deadline, leftMs }));
-  const hasProgress = active.length > 0 || (!done && (index > 0 || checked.size > 0 || completed.size > 0));
+  const hasProgress = active.length > 0 || (!done && (index > 0 || servings !== session.startingServings || checked.size > 0 || completed.size > 0));
   const data = hasProgress ? JSON.stringify({ index, servings, checked: [...checked], completed: [...completed], timers: active }) : null;
 
   // Le décompte à l’écran ne change pas les données à écrire.

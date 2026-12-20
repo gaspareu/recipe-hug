@@ -67,6 +67,7 @@ export function CookingTimerBar({ timers, onToggle, onDismiss }: CookingTimerBar
   if (!timers.length) return null;
   return (
     <div className="shrink-0 border-b border-t border-border bg-muted/20">
+      <span role="status" className="sr-only">{timers.filter(timer => timer.done).map(timer => `${timer.label} · ${formatTimer(timer.total)} terminé`).join(', ')}</span>
       <div className="flex min-h-14 items-center gap-1.5 px-2">
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto overscroll-x-contain px-1 py-1">
           {timers.map(timer => (
