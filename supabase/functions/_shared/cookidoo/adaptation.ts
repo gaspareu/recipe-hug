@@ -1,6 +1,5 @@
 /** Adaptation complète, indépendante de la recette du Livre. */
 import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
-import { TM7_ACCESSORY_LABELS } from "../thermomix/reference.ts";
 import { buildCookidooMachinePrompt } from "./machine-contract.ts";
 import { sourceParts } from "./source-parts.ts";
 import { formatIngredient } from "./mapper.ts";
@@ -10,7 +9,7 @@ import { resolveIngredientUses } from "./ingredient-uses.ts";
 import { formatExportSettings, isSteamAction } from "./settings.ts";
 import type { Recipe } from "./types.ts";
 
-export const ADAPTER_VERSION = "cookidoo-classic-v6";
+export const ADAPTER_VERSION = "cookidoo-classic-v7";
 export interface Adaptation {
   recipe: Recipe;
   changes: string[];
@@ -43,7 +42,7 @@ Regroupe dans une même action les fragments qui préparent puis cuisent le mêm
 preparation_from:[{"order":1,"part":0}] reprend le résultat d'une action antérieure, sans recompter ses ingrédients. Une reprise dans un autre récipient nécessite d'abord kind:"transfer", preparation_from, source_orders, source_parts:[], tm7:null, uses:[], manual_action:"transfer_to_bowl" (préparation réservée vers bol), "empty_bowl" (tout le bol vers récipient) ou "transfer_to_varoma". Référence le dernier résultat qui contient la préparation : après une action qui la transforme, référence cette action, car les références consommées expirent. N’utilise jamais le fragment de préchauffage seul comme préparation. Aucun transfert de préparation future ou déjà au même endroit. Les actions manuelles sont hors bol ; les actions machine hors vapeur sont dans le bol. Réserve et vide le bol avant lavage ou eau technique.
 kind:"technical" est réservé au lavage (manual_action:"wash_bowl", uses:[]) ou à l'eau technique (manual_action:"add_steam_water", uses avec le seul dernier ingrédient eau), avec source_parts:[], source_orders et tm7:null.
 Four, repos, façonnage, refroidissement et dressage restent manuels. N'introduis pas de vapeur si technical_water_ml manque : conserve la cuisson source manuelle. Si une vapeur a été explicitement précisée, l'eau technique est le dernier ingrédient ; elle va seule dans le bol vidé, avant vapeur, jamais dans la pâte. Ne réutilise pas ce bol pour un autre mode sans le vider.
-Ne choisis pas de réglage ni de capacité incertains. Conserve la partie manuelle fidèle ou indique le besoin dans blockers. Un blocker pose une question concrète sur une information culinaire réellement manquante ; les erreurs de format, références et calculs se corrigent dans le plan, sans demander à l'utilisateur de les résoudre. duration_minutes est facultatif. changes et notes sont courts. Proposition à confirmer, pas recette officielle Vorwerk.
+Ne choisis pas de réglage ni de capacité incertains. Conserve la partie manuelle fidèle ou indique le besoin dans blockers. Un blocker pose une question concrète sur une information culinaire réellement manquante ; les erreurs de format, références et calculs se corrigent dans le plan, sans demander à l'utilisateur de les résoudre. Pour chaque geste manuel, renseigne duration_minutes (temps écoulé, repos et cuisson compris). Reprends la durée source si le geste est conservé entier, répartis-la sans doublon si tu le découpes. Pour deux durées alternatives, retiens le minimum. Estime les gestes actifs simples, sans inventer de temps de cuisson. Regroupe les fragments manuels consécutifs du même geste. Privilégie une suite cohérente dans le bol quand les gestes sont compatibles, sans automatiser une incorporation délicate à la spatule. changes et notes sont courts. Proposition à confirmer, pas recette officielle Vorwerk.
 ${buildCookidooMachinePrompt()}`;
 
 function canonical(value: unknown): unknown {
@@ -102,6 +101,38 @@ export function applyAdaptation(
   return renderAdaptation(source, parsed, technicalWaterMl);
 }
 
+function list(items: string[]): string {
+  return items.length < 2 ? items.join("") : items.slice(0, -1).join(", ") + " et " + items.at(-1);
+}
+
+type Machine = NonNullable<z.infer<typeof OutputSchema>["steps"][number]["tm7"]>;
+
+function machineInstruction(tm7: Machine, additions: string[], previous?: Machine | null): string {
+  const steam = isSteamAction(tm7);
+  const actions = {
+    mix: "Mélanger", chop: "Hacher", grate: "Râper", knead: "Pétrir",
+    steam: "Cuire à la vapeur", slow_cook: "Mijoter", high_temp: "Faire rissoler",
+    warm: "Réchauffer", emulsify: "Émulsionner", thicken: "Faire épaissir",
+    sauce: "Préparer la sauce", cook: "Cuire",
+  };
+  const accessory = tm7.accessory === previous?.accessory ? undefined : tm7.accessory;
+  const setup = accessory === "butterfly" ? "Insérer le fouet."
+    : accessory === "basket" ? "Insérer le panier de cuisson."
+    : accessory === "measuring_cup" ? "Mettre le gobelet doseur en place."
+    : accessory === "spatula" ? "Utiliser la spatule." : "";
+  const place = steam ? "dans le Varoma" : "dans le bol";
+  const after = accessory === "basket" || accessory === "measuring_cup";
+  const add = additions.length ? `${steam ? "Disposer" : "Mettre"} ${list(additions)} ${place}${after ? ". " : ", puis "}` : "";
+  const verb = actions[tm7.mode];
+  const action = add && !after ? verb[0].toLowerCase() + verb.slice(1) : verb;
+  const settings = formatExportSettings({ ...tm7, accessory: undefined });
+  return [
+    previous?.accessory === "butterfly" && tm7.accessory !== "butterfly" ? "Retirer le fouet." : "",
+    after ? "" : setup,
+    `${add}${after ? setup + " " : ""}${action}${steam && !add ? " dans le Varoma" : ""} ${settings}.`,
+  ].filter(Boolean).join(" ");
+}
+
 /** Le graphe v4 contrôle les transitions ; le rendu partage les contrôles source/quantités. */
 export function renderAdaptation(source: Recipe, input: unknown, technicalWaterMl?: number): Adaptation {
   const parsed = OutputSchema.parse(input);
@@ -121,23 +152,13 @@ export function renderAdaptation(source: Recipe, input: unknown, technicalWaterM
     }
     const addsTechnicalWater = technicalWaterMl !== undefined &&
       step.uses.some((use) => use.ingredient_index === recipe.ingredients.length - 1);
-    const machineActions: Record<string, string> = {
-      mix: "Mélanger.",
-      chop: "Hacher.",
-      grate: "Râper.",
-      knead: "Pétrir.",
-      steam: "Cuire à la vapeur dans le Varoma.",
-      slow_cook: "Mijoter.",
-      high_temp: "Rissoler.",
-      warm: "Réchauffer.",
-      emulsify: "Émulsionner.",
-      thicken: "Faire épaissir.",
-      sauce: "Préparer la sauce.",
-      cook: "Cuire.",
-    };
+    const additions = resolvedUses[i].map((use) => ({
+      ...recipe.ingredients[use.ingredient_index], quantity: use.quantity,
+    }));
+    const previous = parsed.steps[i - 1]?.tm7;
     const manualActions: Record<string, string> = {
       empty_bowl:
-        "Réserver le contenu du bol dans un récipient adapté, puis vider le bol.",
+        "Transvaser le contenu du bol dans un récipient et réserver.",
       wash_bowl: "Laver et sécher le bol.",
       add_steam_water:
         "Verser l'eau indiquée dans le bol pour produire la vapeur.",
@@ -151,12 +172,7 @@ export function renderAdaptation(source: Recipe, input: unknown, technicalWaterM
       throw new Error("Une instruction manuelle doit provenir de la recette source.");
     }
     if (step.tm7) {
-      instruction = [
-        step.tm7.accessory
-          ? `Accessoire : ${TM7_ACCESSORY_LABELS[step.tm7.accessory]}.`
-          : "",
-        machineActions[step.tm7.mode],
-      ].filter(Boolean).join("\n");
+      instruction = machineInstruction(step.tm7, additions.map(formatIngredient), previous);
     } else if (step.manual_action && step.manual_action !== "source") {
       instruction = manualActions[step.manual_action];
       if (step.uses.length && step.manual_action !== "add_steam_water") {
@@ -189,29 +205,36 @@ export function renderAdaptation(source: Recipe, input: unknown, technicalWaterM
       }
       instruction = step.text!;
     }
-    const additions = resolvedUses[i].map((use) => formatIngredient({
-      ...recipe.ingredients[use.ingredient_index], quantity: use.quantity,
-    }));
+    if (!step.tm7) {
+      // Ne pas répéter une pesée déjà écrite. Garder la préparation de la liste.
+      const missing = additions.filter((ingredient) => {
+        const label = formatIngredient({ ...ingredient, preparation: undefined });
+        const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const mention = new RegExp(`(?<![\\p{L}\\d.,])${escape(label)}(?![\\p{L}\\d])`, "iu");
+        if (!mention.test(instruction)) return true;
+        const prep = ingredient.preparation?.trim();
+        if (prep && !instruction.toLowerCase().includes(prep.toLowerCase())) {
+          instruction = instruction.replace(mention, (match) => `${match} (${prep})`);
+        }
+        return false;
+      });
+      if (addsTechnicalWater && step.manual_action === "add_steam_water") {
+        instruction = `Verser ${list(additions.map(formatIngredient))} dans le bol.`;
+      } else if (missing.length) {
+        instruction = `Préparer ${list(missing.map(formatIngredient))}. ${instruction}`;
+      }
+      if (previous?.accessory === "butterfly") instruction = "Retirer le fouet. " + instruction;
+    }
+    const original = step.source_orders.length === 1
+      ? source.steps.find((s) => s.order === step.source_orders[0]) : undefined;
+    const whole = original && step.source_parts?.length === sourceParts(original.text).length;
+    const minutes = (whole ? original?.duration_minutes : undefined) ?? step.duration_minutes;
     return {
       order: i + 1,
       source_orders: step.source_orders,
-      text: [
-        additions.length
-          ? `${
-            addsTechnicalWater
-              ? "Eau technique"
-              : step.tm7
-              ? isSteamAction(step.tm7)
-                ? "Disposer dans le Varoma"
-                : "Mettre dans le bol"
-              : "Quantités"
-          } : ${additions.join(" ; ")}.`
-          : "",
-        instruction,
-        step.tm7 ? `Réglages TM7 : ${formatExportSettings(step.tm7)}.` : "",
-      ].filter(Boolean).join("\n"),
-      ...(step.duration_minutes !== undefined
-        ? { duration_minutes: step.duration_minutes }
+      text: instruction,
+      ...(minutes !== undefined
+        ? { duration_minutes: minutes }
         : {}),
       ...(step.tm7 ? { tm7: step.tm7 } : {}),
     };

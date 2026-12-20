@@ -9,15 +9,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
-      className="toaster group"
-      toastOptions={{
-        classNames: {
-          toast:
-            "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
-          description: "group-[.toast]:text-muted-foreground",
-          actionButton: "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-          cancelButton: "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
-        },
+      className="grimoire-toaster"
+      mobileOffset={{
+        left: 12, right: 12,
+        bottom: "calc(12px + var(--app-safe-area-bottom, env(safe-area-inset-bottom)) + max(0px, 100dvh - var(--app-vh, 100dvh) - var(--app-vh-top, 0px)))",
       }}
       {...props}
     />

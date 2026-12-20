@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { vi } from "vitest";
 import RecipeEdit from "./RecipeEdit";
@@ -11,7 +11,7 @@ const mockRecipe: Recipe = {
   servings: 4,
   ingredients: [],
   steps: [],
-  nutrition_tags: null,
+  nutrition_tags: ["fibres", "fer", "léger"],
   season: null,
   source_type: "manual",
   source_image_url: null,
@@ -51,5 +51,8 @@ describe("RecipeEdit", () => {
     expect(screen.getByText("Ingrédients")).toBeInTheDocument();
     expect(screen.getByText("Étapes")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Tarte aux pommes")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Ajouter un tag nutritionnel")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retirer le tag fer" }));
+    expect(screen.getByLabelText("Ajouter un tag nutritionnel")).toBeInTheDocument();
   });
 });

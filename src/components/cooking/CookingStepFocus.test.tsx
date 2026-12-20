@@ -7,14 +7,14 @@ const step: Step = { order: 2, text: 'Faites cuire 6 min puis égouttez.' };
 
 const defaultProps = {
   ingredients: [],
-  hasActiveTimer: false,
 };
 
 describe('CookingStepFocus', () => {
-  it('affiche la progression et le titre dérivé de l’étape', () => {
+  it('affiche une seule fois la consigne courte et conserve la progression', () => {
     render(<CookingStepFocus {...defaultProps} step={step} idx={1} total={6} onStartTimer={vi.fn()} />);
     expect(screen.getByText('Étape 2 sur 6')).toBeInTheDocument();
-    expect(screen.getByText('Faites cuire 6 min puis égouttez')).toBeInTheDocument();
+    expect(screen.getByRole('heading')).toHaveTextContent('Faites cuire 6 min puis égouttez.');
+    expect(screen.getAllByText(/Faites cuire/)).toHaveLength(1);
   });
 
   it('surligne la durée détectée dans le texte', () => {
@@ -46,8 +46,15 @@ describe('CookingStepFocus', () => {
   });
 
   it('ne repropose pas de minuteur quand l’étape en possède déjà un', () => {
-    render(<CookingStepFocus {...defaultProps} step={titled} idx={0} total={3} onStartTimer={vi.fn()} hasActiveTimer />);
+    render(<CookingStepFocus {...defaultProps} step={titled} idx={0} total={3} onStartTimer={vi.fn()} timers={[{ stepIndex: 0, done: false, total: 360 }]} />);
     expect(screen.queryByRole('button', { name: /Minuteur 6:00/ })).not.toBeInTheDocument();
+  });
+
+  it('laisse disponibles les autres durées de la même étape', () => {
+    render(<CookingStepFocus {...defaultProps} step={{ order: 1, text: 'Mixer 30 s puis cuire 6 min.' }}
+      idx={0} total={1} onStartTimer={vi.fn()} timers={[{ stepIndex: 0, done: false, total: 30 }]} />);
+    expect(screen.queryByRole('button', { name: 'Minuteur 0:30' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Minuteur 6:00' })).toBeInTheDocument();
   });
 
   it('insère les quantités dans le texte sans bloc d’ingrédients redondant', () => {
@@ -90,7 +97,8 @@ describe('CookingStepFocus', () => {
 
     expect(screen.queryByText(/200 g/)).not.toBeInTheDocument();
     expect(screen.getByText('300 g')).toBeInTheDocument();
-    expect(screen.getAllByText(/de farine/)).toHaveLength(2);
+    expect(screen.getAllByText(/de farine/)).toHaveLength(1);
+    expect(screen.getByRole('heading')).toHaveTextContent('Ajouter 300 g de farine.');
   });
 
   it('remplace aussi le nombre des ingrédients comptés sans afficher « pièce »', () => {
@@ -162,4 +170,11 @@ describe('CookingStepFocus', () => {
     expect(screen.getByRole('heading', { name: 'Ajouter 300 g de farine' })).toBeInTheDocument();
     expect(screen.queryByText('À prévoir :')).not.toBeInTheDocument();
   });
+});
+
+it('propose un seul minuteur pour une durée longue répétée', () => {
+  const start = vi.fn();
+  render(<CookingStepFocus {...defaultProps} step={{ order: 1, duration_minutes: 90, text: 'Repos 1 h 30 (90 min).' }} idx={0} total={1} onStartTimer={start} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Minuteur 1:30:00' }));
+  expect(start).toHaveBeenCalledWith('Étape 1', 5400, 0);
 });
