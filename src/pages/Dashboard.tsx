@@ -124,9 +124,9 @@ export default function Dashboard() {
               Préparations, plats et menus à composer
             </p>
           </div>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:items-center">
+          <div className="flex items-center gap-2">
             {showRecipes && <Select value={sortBy} onValueChange={v => setParam('tri', v, 'recent')}>
-              <SelectTrigger aria-label="Trier les recettes" aria-describedby={sortValueId} className="h-auto min-h-11 w-full text-sm sm:w-auto">
+              <SelectTrigger aria-label="Trier les recettes" aria-describedby={sortValueId} className="h-auto min-h-11 min-w-0 flex-1 text-sm sm:flex-none sm:w-auto">
                 <SelectValue id={sortValueId} />
               </SelectTrigger>
               <SelectContent>
@@ -135,7 +135,7 @@ export default function Dashboard() {
                 <SelectItem value="favorites">Favoris en tête</SelectItem>
               </SelectContent>
             </Select>}
-            <Button asChild className="h-11">
+            <Button asChild className="h-11 shrink-0">
               <Link to="/recipes/new">
                 <Plus className="h-4 w-4" />
                 Nouvelle
@@ -144,11 +144,11 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <nav className="flex flex-wrap gap-1 py-1" aria-label="Sections du Livre">
+        <nav className="grid grid-cols-2 gap-1 py-1 min-[360px]:flex min-[360px]:justify-between sm:justify-start" aria-label="Sections du Livre">
           {([
             ['preparations', 'Préparations'], ['dishes', 'Plats'], ['menus', 'Menus'], ['unclassified', 'À classer'],
           ] as const).map(([key, label]) => <Button key={key} variant={section === key ? "default" : "ghost"} type="button" aria-current={section === key ? 'page' : undefined} onClick={() => setParam('section', key, 'preparations')}
-            className="shrink-0 rounded-full px-4 font-semibold">{label}</Button>)}
+            className="min-w-0 rounded-full px-2 text-[13px] font-semibold sm:px-4 sm:text-sm">{label}</Button>)}
         </nav>
         {(section === 'dishes' || section === 'menus') && <Button asChild variant="outline" className="min-h-11"><Link to={`/compositions/new?kind=${section === 'menus' ? 'menu' : 'dish'}`}><Plus className="mr-2 h-4 w-4" /> {section === 'menus' ? 'Créer un menu' : 'Composer un plat'}</Link></Button>}
 

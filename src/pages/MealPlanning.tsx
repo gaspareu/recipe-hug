@@ -8,6 +8,10 @@ import { fadeInUpVariants, fadeInUpTransition } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
 import { MealDayCard } from '@/components/meal-planning/MealDayCard';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useQueryClient } from '@tanstack/react-query';
@@ -153,42 +157,21 @@ export default function MealPlanning() {
     return meals.find(m => m.day_of_week === dayIndex && m.meal_type === mealType);
   };
 
-  const deleteMeal = (mealId: string) => {
-    // Snapshot for undo
-    const previousData = queryClient.getQueryData(weekKey);
-
-    // Optimistic remove
-    queryClient.setQueryData(weekKey, (old: MealPlansData | undefined) => {
-      if (!old) return old;
-      return { ...old, entries: old.entries.filter(e => e.id !== mealId) };
-    });
-
-    // Suppression réelle une fois le toast clos (sauf si l'utilisateur annule).
-    const commitDelete = async () => {
-      try {
-        await deleteMealPlan.mutateAsync(mealId);
-      } catch (error) {
-        console.error('Erreur suppression:', error);
-        queryClient.setQueryData(weekKey, previousData);
-        toast('Erreur lors de la suppression');
-      }
-    };
-
-    toast('Repas supprimé', {
-      action: {
-        label: 'Annuler',
-        onClick: () => {
-          queryClient.setQueryData(weekKey, previousData);
-        },
-      },
-      onDismiss: commitDelete,
-      onAutoClose: commitDelete,
-      duration: 4000,
-    });
+  const deleteMeal = async (mealId: string) => {
+    try {
+      await deleteMealPlan.mutateAsync(mealId);
+      queryClient.setQueryData(weekKey, (old: MealPlansData | undefined) =>
+        old && { ...old, entries: old.entries.filter(entry => entry.id !== mealId) },
+      );
+      void queryClient.invalidateQueries({ queryKey: weekKey });
+    } catch {
+      toast('Impossible de retirer le repas. Réessayez.');
+    }
   };
 
   const today = new Date();
 
+  const matchingChoices = choices.filter(composition => composition.title.toLowerCase().includes(recipeSearch.toLowerCase()));
   const canAdd = selectedRecipeId !== null || selectedCompositionId !== null || customMealText.trim().length > 0;
 
   return (
@@ -278,13 +261,29 @@ export default function MealPlanning() {
                                   <span className="min-w-0 line-clamp-2 text-sm text-foreground [overflow-wrap:anywhere]">{title}</span>
                                 )}
                               </div>
-                              <Button type="button" variant="ghost" size="icon"
-                                onClick={() => deleteMeal(meal.id)}
-                                aria-label={`Supprimer ${label} du ${DAY_NAMES[dayIndex]} ${format(day, 'd MMM', { locale: fr })} : ${title}`}
-                                className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              >
-                                <X className="h-4 w-4" />
-                              </Button>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button type="button" variant="ghost" size="icon"
+                                    disabled={deleteMealPlan.isPending}
+                                    aria-label={`Supprimer ${label} du ${DAY_NAMES[dayIndex]} ${format(day, 'd MMM', { locale: fr })} : ${title}`}
+                                    className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                  >
+                                    <X className="h-4 w-4" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Retirer ce repas du planning ?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      {label} du {format(day, 'd MMMM', { locale: fr })} · {title}
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Annuler</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => void deleteMeal(meal.id)}>Retirer</AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
                             </div>
                           );
                         }
@@ -376,18 +375,20 @@ export default function MealPlanning() {
               )}
             </div>
 
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-foreground">Plat composé ou menu</p>
-              {choicesLoading && <p role="status" className="text-sm text-muted-foreground">Chargement des compositions…</p>}
-              {choicesError && <QueryError message="Impossible de charger les compositions." onRetry={() => void refetchChoices()} />}
-              <div className="max-h-36 divide-y overflow-y-auto rounded-md border">
-                {choices.filter(composition => composition.title.toLowerCase().includes(recipeSearch.toLowerCase())).map(composition => <button key={composition.id} type="button" aria-pressed={selectedCompositionId === composition.id}
-                  className={mealOptionClass}
-                  onClick={() => { setSelectedCompositionId(composition.id); setSelectedRecipeId(null); setRecipeSearch(composition.title); setCustomMealText(''); }}>
-                  {composition.title} · {composition.kind === 'menu' ? 'menu' : 'plat composé'}
-                </button>)}
+            {(choicesLoading || choicesError || matchingChoices.length > 0) && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-foreground">Plat composé ou menu</p>
+                {choicesLoading && <p role="status" className="text-sm text-muted-foreground">Chargement des compositions…</p>}
+                {choicesError && <QueryError message="Impossible de charger les compositions." onRetry={() => void refetchChoices()} />}
+                {matchingChoices.length > 0 && <div className="max-h-36 divide-y overflow-y-auto rounded-md border">
+                  {matchingChoices.map(composition => <button key={composition.id} type="button" aria-pressed={selectedCompositionId === composition.id}
+                    className={mealOptionClass}
+                    onClick={() => { setSelectedCompositionId(composition.id); setSelectedRecipeId(null); setRecipeSearch(composition.title); setCustomMealText(''); }}>
+                    {composition.title} · {composition.kind === 'menu' ? 'menu' : 'plat composé'}
+                  </button>)}
+                </div>}
               </div>
-            </div>
+            )}
 
             {/* Divider */}
             <div className="flex items-center gap-2">

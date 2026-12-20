@@ -162,7 +162,7 @@ export default function RecipeEdit() {
           </motion.div>
 
           <div className="flex flex-col sm:flex-row gap-3">
-            <Button type="submit" className="flex-1 min-w-0" loading={updateRecipe.isPending}>
+            <Button type="submit" className="min-h-11 min-w-0 sm:flex-1" loading={updateRecipe.isPending}>
               {!updateRecipe.isPending && <Save className="mr-2 h-4 w-4 shrink-0" />}
               <span className="truncate">{updateRecipe.isPending ? 'Enregistrement...' : 'Enregistrer'}</span>
             </Button>

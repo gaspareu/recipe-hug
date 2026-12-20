@@ -103,9 +103,12 @@ export function CookingStepFocus({
   }, [step.text, step.duration_minutes]);
 
   const stepLabel = `Étape ${idx + 1}`;
+  // Pour une consigne courte sans titre, les quantités et durées restent dans le texte unique.
+  const singleInstruction = !step.title?.trim() && !!step.text?.trim() && step.text.trim().length <= 100;
+  const Instruction = singleInstruction ? 'h2' : 'p';
   const titleSegments = useMemo(
-    () => annotateCookingText(deriveStepTitle(step, idx), ingredients),
-    [step, idx, ingredients],
+    () => singleInstruction ? [] : annotateCookingText(deriveStepTitle(step, idx), ingredients),
+    [singleInstruction, step, idx, ingredients],
   );
   const title = useMemo(
     () => titleSegments
@@ -132,11 +135,12 @@ export function CookingStepFocus({
   return (
     <div ref={panel} className="flex h-full flex-col overflow-y-auto px-[22px] pb-4 pt-[22px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <Progress idx={idx} total={total} completedIndexes={completedIndexes} />
-      <div key={idx} className="flex-1 animate-cook-fade-up">
-        <h2 className="mb-3 text-center font-solitreo text-4xl leading-tight text-primary text-pretty">
+      <div key={idx} className="flex-1 animate-cook-fade-up [overflow-wrap:anywhere]">
+        {title && <h2 className="mb-3 text-center font-solitreo text-3xl sm:text-4xl leading-tight text-primary text-pretty">
           {title}
-        </h2>
-        <p className="mt-1 font-crimson text-[25px] leading-relaxed text-foreground text-pretty">
+        </h2>}
+        <Instruction className={cn('mt-1 text-pretty',
+          singleInstruction ? 'font-solitreo text-3xl font-medium leading-snug text-primary' : 'font-crimson text-[25px] leading-relaxed text-foreground')}>
           {segments.map((seg, i) =>
             seg.isDuration ? (
               <strong
@@ -169,7 +173,7 @@ export function CookingStepFocus({
               })
             ),
           )}
-        </p>
+        </Instruction>
 
         {missingIngredients.length > 0 && (
           <p className="mt-4 font-crimson text-base leading-snug text-muted-foreground">

@@ -18,7 +18,7 @@ Baseline vérifié au **2026-12-19** :
 
 | Commande | Baseline (dette préexistante) |
 |----------|-------------------------------|
-| `npm run test:run` | **0 échec** (659 tests, dont 11 tests du garde-fou Git) |
+| `npm run test:run` | **0 échec** (660 tests, dont 11 tests du garde-fou Git) |
 | `npm run typecheck` | **0 erreur** |
 | `npm run lint` | **0 erreur, 0 avertissement** (`eslint-plugin-react-refresh` 0.5.7) |
 | `npm run lint:dead-code` | **0 résultat** |

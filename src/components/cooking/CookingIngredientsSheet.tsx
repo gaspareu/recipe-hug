@@ -33,15 +33,15 @@ export function CookingIngredientsSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="flex max-h-[82dvh] flex-col gap-0 rounded-t-3xl p-0">
-        <SheetHeader className="border-b border-border pl-5 pr-14 pb-3 pt-5 text-left">
-          <SheetTitle className="flex items-center gap-2 font-solitreo text-2xl font-normal">
+        <SheetHeader className="border-b border-border px-5 pb-3 pt-5 text-left">
+          <SheetTitle className="flex items-center gap-2 pr-9 font-solitreo text-2xl font-normal">
             <ListChecks className="h-5 w-5 text-primary" aria-hidden="true" />
             Tous les ingrédients
           </SheetTitle>
           <SheetDescription className="font-crimson text-sm">
             Ajustez les portions ou cochez les ingrédients déjà préparés.
           </SheetDescription>
-          <ServingStepper label="Quantités pour" canDecrease={canDecreaseServings}
+          <ServingStepper label="Pour" canDecrease={canDecreaseServings}
             onDecrease={onDecreaseServings} onIncrease={onIncreaseServings}>
             <span className="px-1 text-center font-semibold tabular-nums" aria-live="polite">
               {servings} portion{servings > 1 ? 's' : ''}
