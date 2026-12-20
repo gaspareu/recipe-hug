@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
+import { clearCookingSessions } from '@/lib/cooking-storage';
 import { supabase } from '@/integrations/supabase/client';
 
 interface AuthContextType {
@@ -48,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         
         if (event === 'SIGNED_OUT') {
+          clearCookingSessions(true);
           setSession(null);
           setUser(null);
         }

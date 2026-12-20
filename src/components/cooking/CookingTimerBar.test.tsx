@@ -40,6 +40,14 @@ describe('CookingTimerBar', () => {
     expect(screen.getByText('4:28')).toBeInTheDocument();
   });
 
+  it('annule seulement le minuteur choisi, même en pause', () => {
+    const dismiss = vi.fn();
+    render(<CookingTimerBar timers={[running, { ...running, id: '3', running: false, total: 60 }]}
+      onToggle={vi.fn()} onDismiss={dismiss} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler le minuteur Œufs · 1:00' }));
+    expect(dismiss).toHaveBeenCalledWith('3');
+  });
+
   it('met en pause un minuteur en marche', () => {
     const onToggle = vi.fn();
     render(<CookingTimerBar timers={[running]} onToggle={onToggle} onDismiss={vi.fn()} />);
