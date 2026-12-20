@@ -3,7 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
 import { backdrop, closeControl, modalPanel } from "./overlay-styles";
-import { useViewportHeight } from "@/hooks/useViewportHeight";
+import { OverlayViewport } from "./OverlayViewport";
 import { cn } from "@/lib/utils";
 
 const Dialog = DialogPrimitive.Root;
@@ -29,12 +29,6 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
-// Le contenu du portail est monté uniquement pendant l’affichage du dialogue.
-function DialogViewport() {
-  useViewportHeight();
-  return null;
-}
-
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
@@ -49,7 +43,7 @@ const DialogContent = React.forwardRef<
       )}
       {...props}
     >
-      <DialogViewport />
+      <OverlayViewport />
       {children}
       <DialogPrimitive.Close className={closeControl}>
         <X className="size-5" aria-hidden="true" />

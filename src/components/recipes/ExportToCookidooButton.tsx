@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
-import { UtensilsCrossed, Loader2, ExternalLink, Check, ArrowRight } from 'lucide-react';
+import { CookidooSettingsContent } from '@/components/profile/CookidooSettingsContent';
+import { UtensilsCrossed, Loader2, ExternalLink, Check, ChevronRight } from 'lucide-react';
 import { toast } from '@/components/ui/sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,7 +31,7 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
   const [lastError, setLastError] = useState<string | null>(null);
   const notified = useRef(new Set<string>());
   const open = controlledOpen ?? internalOpen;
-  const setOpen = (value: boolean) => { if (value) void flow.refresh(); if (controlledOpen === undefined) setInternalOpen(value); onOpenChange?.(value); };
+  const setOpen = (value: boolean) => { if (controlledOpen === undefined) setInternalOpen(value); onOpenChange?.(value); };
   const busy = flow.prepare.isPending || flow.send.isPending || adaptation?.status === 'preparing' || job?.status === 'pending';
 
   const adapting = flow.prepare.isPending || adaptation?.status === 'preparing';
@@ -39,11 +39,18 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
   const now = useCookidooClock(open && !!adaptation?.retry_at);
   const cooldown = adaptation?.error_code === 'preparation_rate_limited' && !!adaptation.retry_at && Date.parse(adaptation.retry_at) > now;
 
-  useEffect(() => { if (open) void refresh(); }, [open, refresh]);
+  useEffect(() => { if (open && status.data?.configured && !flow.unavailable) void refresh(); }, [open, refresh, status.data?.configured, flow.unavailable]);
 
-  // Une notification par résultat, y compris après reprise sur une autre page.
+  // Un ancien succès reste consultable sur la fiche sans masquer la recette.
+  const pendingJob = useRef<string | null>(null);
   useEffect(() => {
-    if (!job || job.status === 'pending' || notified.current.has(job.id + job.status)) return;
+    if (!job) return;
+    if (job.status === 'pending') { pendingJob.current = job.id; return; }
+    if (notified.current.has(job.id + job.status)) return;
+    if (!open && job.status === 'success' && pendingJob.current !== job.id && !job.warnings?.some(w => !['no_image', 'image_not_transferred'].includes(w))) {
+      notified.current.add(job.id + job.status);
+      return;
+    }
     notified.current.add(job.id + job.status);
     const seenKey = `cookidoo-notified:${job.id}:${job.status}`;
     if (sessionStorage.getItem(seenKey)) return;
@@ -60,7 +67,7 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
     } else {
       toast.error('La recette n’a pas pu être envoyée', { description: cookidooErrorMessage(job.error_code) });
     }
-  }, [job]);
+  }, [job, open]);
 
   async function perform(action: () => Promise<unknown>, title: string) {
     setLastError(null);
@@ -75,55 +82,78 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
     : adaptation?.status === 'preparing' ? 'Adaptation pour votre TM7…'
     : job?.status === 'unknown' ? 'Résultat de l’envoi à vérifier'
     : job?.status === 'success' ? (job.adaptation_id && job.adaptation_id !== adaptation?.id ? 'Version précédente disponible sur Cookidoo' : 'Disponible sur Cookidoo')
+    : job?.status === 'failed' ? 'Envoi à reprendre'
+    : adaptation?.status === 'needs_input' ? 'Précisions nécessaires'
+    : adaptation?.status === 'failed' ? 'Adaptation à reprendre'
     : adaptation?.status === 'ready' ? 'Version Cookidoo prête' : null;
+  const sent = job?.status === 'success' && !!adaptation && job.adaptation_id === adaptation.id;
+  const connecting = !status.isLoading && !status.isError && !status.data?.configured;
+  const current = sending || sent || job?.status === 'unknown' ? 2 : adaptation?.status === 'ready' ? 1 : 0;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {!showTrigger && summary && <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 p-3 text-sm">
-        <p role="status" aria-live="polite">{summary}</p>
-        <Button variant="outline" className="min-h-11" onClick={() => setOpen(true)}>Voir la version Cookidoo</Button>
-      </div>}
+      {!showTrigger && <DialogTrigger asChild>
+        <button type="button" className="flex min-h-14 w-full items-center gap-3 rounded-2xl border bg-card p-3 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-primary">
+            <UtensilsCrossed className="size-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">Cookidoo</span>
+            <span className="block text-sm text-muted-foreground" aria-live="polite">
+              {open ? 'Version Thermomix' : summary ?? (status.isLoading ? 'Chargement…' : status.data?.configured ? 'Préparer une copie pour le TM7' : 'Connecter mon compte')}
+            </span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
+      </DialogTrigger>}
       {showTrigger && <Tooltip><TooltipTrigger asChild><DialogTrigger asChild>
         <Button variant="ghost" size="icon" className="h-11 w-11 bg-background/60 backdrop-blur-xs hover:bg-background/80" aria-label={summary ? `Cookidoo : ${summary}` : 'Envoyer vers Cookidoo'}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <UtensilsCrossed className="h-4 w-4" />}
         </Button>
       </DialogTrigger></TooltipTrigger><TooltipContent><p>{summary ?? 'Envoyer vers Cookidoo'}</p></TooltipContent></Tooltip>}
-      <DialogContent className="w-[calc(100%-2rem)] max-w-xl max-h-[85dvh] overflow-y-auto rounded-2xl border-border bg-background p-0 gap-0">
-        <DialogHeader className="border-b border-border p-6 pr-10 text-left">
-          <p className="mb-2 flex items-center gap-2 text-xs uppercase tracking-widest text-primary"><UtensilsCrossed className="size-4" aria-hidden="true" /> Du Livre au Thermomix</p>
-          <DialogTitle className="font-serif text-2xl leading-tight">Envoyer vers Cookidoo</DialogTitle><DialogDescription className="leading-relaxed pt-2">
-          Nous adaptons une copie de cette recette pour votre Thermomix TM7. Votre recette dans le Livre reste inchangée. Vous pourrez ensuite la suivre dans Cookidoo.
-        </DialogDescription>
-          <ol aria-label="Étapes de l’envoi" className="flex items-center gap-2 pt-5 text-xs sm:text-sm">
+      <DialogContent className="max-w-xl gap-0 p-0 [&_button]:whitespace-normal [&_button]:min-h-11 [&_button]:h-auto">
+        <DialogHeader className="border-b bg-muted/40 p-4 text-left sm:p-6">
+          <p className="mb-2 flex min-h-7 items-center gap-2 pr-10 text-xs font-medium text-primary"><UtensilsCrossed className="size-4" aria-hidden="true" /> Thermomix TM7</p>
+          <DialogTitle className="text-balance font-serif text-2xl leading-tight">
+            {connecting ? 'Connecter Cookidoo' : sent ? 'Version envoyée' : 'Envoyer vers Cookidoo'}
+          </DialogTitle>
+          <DialogDescription className={connecting ? 'sr-only' : 'pt-1 leading-relaxed'}>
+            {connecting ? 'Renseignez les identifiants de votre compte Cookidoo.' : 'Votre recette dans le Livre reste inchangée.'}
+          </DialogDescription>
+          {status.data?.configured && <ol aria-label="Étapes de l’envoi" className="grid grid-cols-3 gap-1 pt-3 text-xs sm:text-sm">
             {['Adapter', 'Vérifier', 'Envoyer'].map((label, index) => {
-              const current = sending || (job?.status === 'success' && !!adaptation && job.adaptation_id === adaptation.id) ? 2 : adaptation?.status === 'ready' ? 1 : 0;
-              return <li key={label} aria-current={index === current ? 'step' : undefined} className={`flex items-center gap-2 ${index <= current ? 'text-primary' : 'text-muted-foreground'}`}>
-                {index > 0 && <ArrowRight className="size-3 shrink-0" aria-hidden="true" />}
+              return <li key={label} aria-current={index === current ? 'step' : undefined} className={`flex flex-col items-center gap-1 rounded-xl py-1 font-medium sm:flex-row sm:justify-center sm:gap-2 ${index <= current ? 'text-primary' : 'text-muted-foreground'}`}>
                 <span className={`flex size-6 items-center justify-center rounded-full border ${index <= current ? 'border-primary/30 bg-primary/10' : 'border-border'}`}>
-                  {index < current ? <Check className="size-3" aria-hidden="true" /> : index + 1}
+                  {index < current || sent ? <Check className="size-3" aria-hidden="true" /> : index + 1}
                 </span>{label}
               </li>;
             })}
-          </ol>
+          </ol>}
         </DialogHeader>
-        {status.isLoading || flow.isLoading ? <p role="status" className="p-6 text-muted-foreground">Chargement…</p> : !status.data?.configured ? <div className="space-y-3 p-6 text-sm">
-          <p>Connectez votre compte Cookidoo pour envoyer cette recette.</p><Button asChild variant="outline"><Link to="/profile">Connecter Cookidoo</Link></Button>
-        </div> : <div className="space-y-5 p-6 text-sm leading-relaxed">
+        {status.isLoading || flow.isLoading ? <p role="status" className="p-6 text-muted-foreground">Chargement…</p> : status.isError ? <div role="alert" className="space-y-3 p-4">
+          <p>Impossible de vérifier votre compte Cookidoo.</p>
+          <Button variant="outline" onClick={() => void status.refetch()}>Réessayer</Button>
+        </div> : !status.data?.configured ? <div className="p-4 sm:p-6">
+          <CookidooSettingsContent />
+        </div> : <div className="space-y-4 p-4 text-sm leading-relaxed sm:p-6">
           {(adapting || sending) && <CookidooActivity key={sending ? `send-${job?.id ?? "starting"}` : `prepare-${adaptation?.id ?? "starting"}`} sending={sending} verifying={job?.phase === 'verifying'} startedAt={adapting ? adaptation?.started_at : undefined} />}
-          {summary && !adapting && !sending && <p role="status" aria-live="polite" className="font-medium">{summary}</p>}
+          {summary && !adapting && !sending && <p role="status" aria-live="polite" className="font-medium text-primary">{summary}</p>}
           {flow.unavailable && <p role="alert">{cookidooErrorMessage('backend_updating')}</p>}
-          {(lastError || flow.error) && <div role="alert" className="space-y-2"><p>{lastError ?? cookidooErrorMessage('connection_unknown')}</p><Button variant="outline" onClick={() => void flow.refresh()}>Actualiser l’état</Button></div>}
-          {adaptation?.status === 'ready' && <p className="text-muted-foreground">Cette version est conservée pour vos prochains envois. {adaptation.reused ? 'Aucune nouvelle adaptation n’est nécessaire.' : ''}</p>}
-          {adaptation?.recipe && <div className="space-y-4 rounded-xl border border-border bg-card p-4">
-            <p className="font-serif text-xl">Version pour Cookidoo</p>
-            <p>{adaptation.guided_steps} étape(s) avec commandes TM7 sur {adaptation.recipe.steps.length}.</p>
-            {adaptation.changes.length > 0 && <details open><summary className="cursor-pointer py-2">Ce qui a été adapté</summary><ul className="list-disc space-y-1 pl-5">{adaptation.changes.map((s, i) => <li key={i}>{s}</li>)}</ul></details>}
-            <details><summary className="cursor-pointer py-2">Ingrédients et mesures</summary><ul className="list-disc space-y-1 pl-5">{adaptation.ingredients.map((s, i) => <li key={i}>{s}</li>)}</ul></details>
-            <details open><summary className="cursor-pointer py-2">Étapes à envoyer</summary><ol className="list-decimal space-y-3 pl-5">{adaptation.recipe.steps.map(s => <li key={s.order} className="whitespace-pre-line">{s.text}</li>)}</ol></details>
+          {(lastError || flow.error) && <div role="alert" className="space-y-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-3"><p>{lastError ?? cookidooErrorMessage('connection_unknown')}</p><Button variant="outline" onClick={() => void flow.refresh()}>Actualiser l’état</Button></div>}
+          {adaptation?.status === 'ready' && adaptation.reused && <p className="text-muted-foreground">Aucune nouvelle adaptation n’est nécessaire.</p>}
+          {adaptation?.recipe && <div className="space-y-2 rounded-2xl border bg-muted/25 p-3 sm:p-4">
+            <p className="font-serif text-xl leading-tight">{adaptation.recipe.title}</p>
+            <p className="text-sm text-muted-foreground">
+              {adaptation.recipe.servings ? `${adaptation.recipe.servings} portion${adaptation.recipe.servings > 1 ? 's' : ''} · ` : ''}
+              {adaptation.guided_steps} étape{adaptation.guided_steps === 1 ? '' : 's'} avec commandes TM7 sur {adaptation.recipe.steps.length}
+            </p>
+            {adaptation.changes.length > 0 && <details open><summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Ce qui a été adapté</summary><ul className="list-disc space-y-1 pl-5">{adaptation.changes.map((s, i) => <li key={i}>{s}</li>)}</ul></details>}
+            <details><summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Ingrédients et mesures</summary><ul className="list-disc space-y-1 pl-5">{adaptation.ingredients.map((s, i) => <li key={i}>{s}</li>)}</ul></details>
+            <details open><summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Étapes à envoyer</summary><ol className="list-decimal space-y-3 pl-5">{adaptation.recipe.steps.map(s => <li key={s.order} className="whitespace-pre-line">{s.text}</li>)}</ol></details>
             {adaptation.notes.length > 0 && <ul className="list-disc space-y-1 pl-5">{adaptation.notes.map((s, i) => <li key={i}>{s}</li>)}</ul>}
-            <p className="text-muted-foreground">Vérifiez les réglages proposés avant l’envoi. Les actions manuelles restent à réaliser à la main.</p>
+            <p className="text-muted-foreground">Vérifiez les réglages du TM7 avant de confirmer l’envoi.</p>
           </div>}
-          {adaptation?.status === 'needs_input' && <div className="space-y-3 rounded-md border p-3">
+          {adaptation?.status === 'needs_input' && <div className="space-y-3 rounded-2xl border bg-muted/30 p-4">
             <p className="font-medium">Une précision manque</p><ul className="list-disc pl-5">{adaptation.blockers.map((s, i) => <li key={i}>{s}</li>)}</ul>
             <Label htmlFor={`water-${recipeId}`}>Eau dans le bol pour produire la vapeur, si nécessaire (ml)</Label><Input id={`water-${recipeId}`} type="number" min="100" max="2000" inputMode="numeric" placeholder={adaptation.request_context?.technical_water_ml ? String(adaptation.request_context.technical_water_ml) : undefined} value={water} onChange={e => setWater(e.target.value)} />
             <Label htmlFor={`clarification-${recipeId}`}>Précisions pour cette version Cookidoo</Label><Textarea id={`clarification-${recipeId}`} maxLength={2000} value={clarifications} onChange={e => setClarifications(e.target.value)} />
@@ -136,20 +166,20 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
             <p role="alert" className="font-medium">Le quota d’adaptation a été atteint.</p>
             <p aria-live="off">{cookidooErrorMessage(adaptation.error_code, adaptation.retry_at, now)}</p>
             {adaptation.retry_at && !cooldown && <p role="status" className="sr-only">Le délai est écoulé. Vous pouvez relancer l’adaptation.</p>}
-          </div> : <div role="alert" className="space-y-2"><p className="font-medium">L’adaptation n’a pas abouti</p>{adaptation.blockers.length ? <ul className="list-disc pl-5">{adaptation.blockers.map((text, i) => <li key={i}>{text}</li>)}</ul> : <p>{cookidooErrorMessage(adaptation.error_code)}</p>}</div>)}
-          {job?.status === 'failed' && <div role="alert" className="space-y-2"><p>{cookidooErrorMessage(job.error_code)}</p>
-            {job.error_code === 'remote_changed' && <Label className="flex items-start gap-2"><input type="checkbox" checked={replaceRemote} onChange={e => setReplaceJob(e.target.checked ? job.id : null)} />Remplacer les modifications faites dans Cookidoo par cette version.</Label>}
-            {['destination_missing', 'partial_created'].includes(job.error_code ?? '') && <Label className="flex items-start gap-2"><input type="checkbox" checked={recreateRemote} onChange={e => setRecreateJob(e.target.checked ? job.id : null)} />J’ai vérifié que la recette précédente est supprimée. Créer une nouvelle recette dans Cookidoo.</Label>}
+          </div> : <div role="alert" className="space-y-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-3"><p className="font-medium">L’adaptation n’a pas abouti</p>{adaptation.blockers.length ? <ul className="list-disc pl-5">{adaptation.blockers.map((text, i) => <li key={i}>{text}</li>)}</ul> : <p>{cookidooErrorMessage(adaptation.error_code)}</p>}</div>)}
+          {job?.status === 'failed' && <div role="alert" className="space-y-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-3"><p>{cookidooErrorMessage(job.error_code)}</p>
+            {job.error_code === 'remote_changed' && <Label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 leading-relaxed"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={replaceRemote} onChange={e => setReplaceJob(e.target.checked ? job.id : null)} />Remplacer les modifications faites dans Cookidoo par cette version.</Label>}
+            {['destination_missing', 'partial_created'].includes(job.error_code ?? '') && <Label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 leading-relaxed"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={recreateRemote} onChange={e => setRecreateJob(e.target.checked ? job.id : null)} />J’ai vérifié que la recette précédente est supprimée. Créer une nouvelle recette dans Cookidoo.</Label>}
           </div>}
           {job?.status === 'success' && (job.warnings ?? []).filter(w => w !== 'no_image').length > 0 && <div className="space-y-2"><p className="font-medium">Détails de l’envoi</p><ul className="list-disc pl-5">{job.warnings.filter(w => w !== 'no_image').map(w => <li key={w}>{COOKIDOO_WARNINGS[w] ?? 'Un point de cet envoi reste à vérifier dans Cookidoo.'}</li>)}</ul></div>}
-          {job?.cookidoo_url && <Button asChild variant="outline"><a href={job.cookidoo_url} target="_blank" rel="noopener noreferrer">Ouvrir dans Cookidoo <ExternalLink className="ml-2 h-4 w-4" /></a></Button>}
+          {job?.cookidoo_url && <Button asChild variant="outline" className="w-full"><a href={job.cookidoo_url} target="_blank" rel="noopener noreferrer">Ouvrir dans Cookidoo <ExternalLink className="ml-2 h-4 w-4" /></a></Button>}
           {job?.status === 'unknown' ? <div className="space-y-3">
             <p>{cookidooErrorMessage('result_unknown')}</p><Button variant="outline" disabled={flow.check.isPending} onClick={() => void perform(() => flow.check.mutateAsync(), 'Envoi encore à vérifier')}>Vérifier l’envoi</Button>
-            <Label className="flex items-start gap-2"><input type="checkbox" checked={confirmedAbsent} onChange={e => setAbsentJob(e.target.checked ? job.id : null)} />J’ai vérifié dans Cookidoo : cette tentative n’a créé ni modifié de recette.</Label>
+            <Label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 leading-relaxed"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={confirmedAbsent} onChange={e => setAbsentJob(e.target.checked ? job.id : null)} />J’ai vérifié dans Cookidoo : cette tentative n’a créé ni modifié de recette.</Label>
             <Button variant="outline" disabled={!confirmedAbsent || flow.acknowledgeAbsent.isPending} onClick={() => void perform(() => flow.acknowledgeAbsent.mutateAsync(), 'Vérification impossible')}>Confirmer l’absence d’envoi</Button>
-          </div> : adaptation?.status === 'ready' ? <Button className="min-h-11 w-full" disabled={busy || flow.isRefreshing || flow.unavailable || (job?.error_code === 'remote_changed' && !replaceRemote) || (['destination_missing', 'partial_created'].includes(job?.error_code ?? '') && !recreateRemote)} onClick={() => void perform(() => flow.send.mutateAsync({ replace_remote: replaceRemote, recreate_remote: recreateRemote }), 'L’envoi n’a pas pu être confirmé')}>
+          </div> : adaptation?.status === 'ready' ? <Button className="h-auto min-h-11 w-full whitespace-normal" disabled={busy || flow.isRefreshing || flow.unavailable || (job?.error_code === 'remote_changed' && !replaceRemote) || (['destination_missing', 'partial_created'].includes(job?.error_code ?? '') && !recreateRemote)} onClick={() => void perform(() => flow.send.mutateAsync({ replace_remote: replaceRemote, recreate_remote: recreateRemote }), 'L’envoi n’a pas pu être confirmé')}>
             {busy ? 'Envoi en cours…' : flow.hasDestination && !recreateRemote ? 'Mettre à jour sur Cookidoo' : 'Envoyer cette version'}
-          </Button> : adaptation?.status !== 'needs_input' && <Button className="min-h-11 w-full" disabled={busy || cooldown || flow.unavailable} onClick={() => void perform(() => flow.prepare.mutateAsync({}), 'Adaptation impossible pour le moment')}>
+          </Button> : adaptation?.status !== 'needs_input' && <Button className="h-auto min-h-11 w-full whitespace-normal" disabled={busy || cooldown || flow.unavailable} onClick={() => void perform(() => flow.prepare.mutateAsync({}), 'Adaptation impossible pour le moment')}>
             {cooldown ? 'Adaptation bientôt disponible' : busy ? 'Adaptation pour votre TM7…' : adaptation?.status === 'failed' ? 'Réessayer l’adaptation' : 'Préparer la version Cookidoo'}
           </Button>}
           {adaptation?.status === 'ready' && <Button variant="ghost" disabled={busy} onClick={() => void flow.refresh()}>Actualiser l’aperçu</Button>}

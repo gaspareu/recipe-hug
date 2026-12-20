@@ -57,17 +57,16 @@ export default function Dashboard() {
   const sort = params.get('tri');
   const sortBy = sort === 'alpha' || sort === 'favorites' ? sort : 'recent';
   const tab = params.get('section');
-  const section = tab === 'dishes' || tab === 'menus' || tab === 'unclassified' ? tab : 'preparations';
+  // Les anciennes URL de plats et de menus restent utilisables.
+  const showCompositions = tab === 'compositions' || tab === 'menus' || tab === 'dishes';
+  const showRecipes = !showCompositions;
   const setSearch = (value: string) => setParam('q', value);
   const setStatusFilter = (value: string) => setParam('status', value, 'all');
   const setFavoritesOnly = (value: boolean) => setParam('favoris', value ? '1' : '');
   const setSeasonFilter = (value: string) => setParam('saison', value, 'all');
 
-  const showRecipes = section !== 'menus';
-  const showCompositions = section === 'menus' || section === 'dishes';
   const recipes = useRecipeCards({
     search,
-    entryKind: section === 'preparations' ? 'preparation' : section === 'dishes' ? 'complete_dish' : null,
     status: statusFilter === 'all' ? undefined : statusFilter,
     season: seasonFilter === 'all' ? undefined : seasonFilter,
     favoritesOnly,
@@ -99,10 +98,9 @@ export default function Dashboard() {
   const rememberPosition = () => sessionStorage.setItem(scrollKey, String(window.scrollY));
 
   const visibleCompositions = useMemo(() => compositions.filter(composition =>
-    composition.kind === (section === 'menus' ? 'menu' : 'dish') &&
-    (section === 'menus' || section === 'dishes') &&
+    showCompositions &&
     composition.title.toLocaleLowerCase('fr').includes(search.trim().toLocaleLowerCase('fr')),
-  ), [compositions, section, search]);
+  ), [compositions, showCompositions, search]);
 
   const handleToggleFavorite = (id: string, isFavorite: boolean) => {
     toggleFavorite.mutate({ id, is_favorite: isFavorite });
@@ -117,16 +115,20 @@ export default function Dashboard() {
         {...swipeHandlers}
         style={swipeStyle}
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-solitreo font-bold text-foreground sm:text-3xl">Le Livre</h1>
-            <p className="text-muted-foreground">
-              Préparations, plats et menus à composer
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {showRecipes && <Select value={sortBy} onValueChange={v => setParam('tri', v, 'recent')}>
-              <SelectTrigger aria-label="Trier les recettes" aria-describedby={sortValueId} className="h-auto min-h-11 min-w-0 flex-1 text-sm sm:flex-none sm:w-auto">
+        <h1 className="text-2xl font-solitreo font-bold text-foreground sm:text-3xl">Le Livre</h1>
+        <nav className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1 sm:max-w-sm" aria-label="Sections du Livre">
+          {(['Recettes', 'Compositions'] as const).map(label => {
+            const active = label === 'Recettes' ? showRecipes : showCompositions;
+            return <Button key={label} type="button" variant="ghost" aria-current={active ? 'page' : undefined}
+              onClick={() => setParam('section', label === 'Recettes' ? '' : 'compositions')}
+              className={`min-w-0 rounded-xl px-1 text-sm ${active ? 'bg-card text-primary shadow-sm hover:bg-card' : 'text-muted-foreground'}`}>
+              {label}
+            </Button>;
+          })}
+        </nav>
+        {showRecipes && <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-between">
+            <Select value={sortBy} onValueChange={v => setParam('tri', v, 'recent')}>
+              <SelectTrigger aria-label="Trier les recettes" aria-describedby={sortValueId} className="h-auto min-h-11 min-w-28 flex-1 text-sm sm:flex-none sm:w-auto">
                 <SelectValue id={sortValueId} />
               </SelectTrigger>
               <SelectContent>
@@ -134,24 +136,18 @@ export default function Dashboard() {
                 <SelectItem value="alpha">A-Z</SelectItem>
                 <SelectItem value="favorites">Favoris en tête</SelectItem>
               </SelectContent>
-            </Select>}
-            <Button asChild className="h-11 shrink-0">
-              <Link to="/recipes/new">
+            </Select>
+            <Button asChild className="h-11 shrink-0 px-3">
+              <Link to="/recipes/new" aria-label="Nouvelle recette">
                 <Plus className="h-4 w-4" />
-                Nouvelle
+                <span className="min-[360px]:hidden">Nouvelle</span><span className="hidden min-[360px]:inline">Nouvelle recette</span>
               </Link>
             </Button>
-          </div>
-        </div>
-
-        <nav className="grid grid-cols-2 gap-1 py-1 min-[360px]:flex min-[360px]:justify-between sm:justify-start" aria-label="Sections du Livre">
-          {([
-            ['preparations', 'Préparations'], ['dishes', 'Plats'], ['menus', 'Menus'], ['unclassified', 'À classer'],
-          ] as const).map(([key, label]) => <Button key={key} variant={section === key ? "default" : "ghost"} type="button" aria-current={section === key ? 'page' : undefined} onClick={() => setParam('section', key, 'preparations')}
-            className="min-w-0 rounded-full px-2 text-[13px] font-semibold sm:px-4 sm:text-sm">{label}</Button>)}
-        </nav>
-        {(section === 'dishes' || section === 'menus') && <Button asChild variant="outline" className="min-h-11"><Link to={`/compositions/new?kind=${section === 'menus' ? 'menu' : 'dish'}`}><Plus className="mr-2 h-4 w-4" /> {section === 'menus' ? 'Créer un menu' : 'Composer un plat'}</Link></Button>}
-
+        </div>}
+        {showCompositions && <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Button asChild className="h-auto min-h-11 whitespace-normal px-2"><Link to="/compositions/new?kind=dish"><Plus aria-hidden="true" />Composer un plat</Link></Button>
+          <Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal px-2"><Link to="/compositions/new?kind=menu"><Plus aria-hidden="true" />Créer un menu</Link></Button>
+        </div>}
         {showRecipes ? <FilterBar
           search={search}
           onSearchChange={setSearch}
@@ -161,7 +157,7 @@ export default function Dashboard() {
           onFavoritesOnlyChange={setFavoritesOnly}
           seasonFilter={seasonFilter}
           onSeasonFilterChange={setSeasonFilter}
-        /> : <Input type="search" aria-label="Rechercher un menu" placeholder="Rechercher un menu…" value={search} onChange={event => setSearch(event.target.value)} />}
+        /> : <Input type="search" aria-label="Rechercher un plat ou un menu" placeholder="Rechercher un plat ou un menu…" value={search} onChange={event => setSearch(event.target.value)} />}
 
         {/* Active Filters Display */}
         {hasActiveFilters && (
@@ -201,11 +197,10 @@ export default function Dashboard() {
           </div>
         )}
 
-        {visibleCompositions.length > 0 && <section className="space-y-2" aria-label={section === 'menus' ? 'Menus enregistrés' : 'Plats composés'}>
-          <h2 className="font-solitreo text-xl">{section === 'menus' ? 'Menus enregistrés' : 'Plats composés'}</h2>
+        {visibleCompositions.length > 0 && <section className="space-y-2" aria-label="Compositions enregistrées">
           <div className="grid gap-2 sm:grid-cols-2">{visibleCompositions.map(composition => <Link key={composition.id} to={`/compositions/${composition.id}`} state={{ fromBook: true }} onClick={rememberPosition} className="block min-w-0 [overflow-wrap:anywhere] rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-elevated)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             <span className="text-xs font-semibold uppercase tracking-widest text-primary">{composition.kind === 'menu' ? 'Menu' : 'Plat composé'}</span>
-            <h3 className="font-solitreo text-xl">{composition.title}</h3>
+            <h2 className="font-solitreo text-xl">{composition.title}</h2>
             <p className="text-sm text-muted-foreground">{composition.items.length} élément{composition.items.length > 1 ? 's' : ''}</p>
           </Link>)}</div>
         </section>}
@@ -217,14 +212,15 @@ export default function Dashboard() {
           <QueryError message="Impossible de charger les recettes." onRetry={() => void recipes.refetch()} retrying={recipes.isFetching} />
         )}
         {loading && <ImageGallerySkeleton />}
-        {!loading && !failed && filteredRecipes.length === 0 && visibleCompositions.length === 0 && (
+        {!loading && !failed && (!showRecipes || filteredRecipes.length === 0) && visibleCompositions.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
               <BookOpen aria-hidden="true" className="h-7 w-7 text-muted-foreground" />
             </div>
             <h2 className="font-solitreo text-lg font-semibold text-foreground">
-              {hasActiveFilters ? 'Aucun résultat' : 'Cette section est vide'}
+              {hasActiveFilters ? 'Aucun résultat' : showRecipes ? 'Aucune recette pour le moment' : 'Aucune composition pour le moment'}
             </h2>
+            {!hasActiveFilters && showCompositions && <p className="mt-1 max-w-xs text-sm text-muted-foreground">Réunissez plusieurs recettes dans un plat ou un menu.</p>}
             {hasActiveFilters && <p className="mt-1 text-sm text-muted-foreground">Modifiez la recherche ou les filtres.</p>}
           </div>
         )}

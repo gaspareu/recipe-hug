@@ -35,8 +35,13 @@ for (const width of [1280, 390]) {
       await page.keyboard.press('Escape');
       await page.reload();
       await expect(page.getByText('Disponible sur Cookidoo', { exact: true })).toBeVisible();
-      await page.getByRole('button', { name: 'Voir la version Cookidoo' }).click();
+      const resume = page.getByRole('button', { name: /Disponible sur Cookidoo/ });
+      await expect(resume).toBeVisible();
+      await resume.click();
+      await expect(page.getByRole('dialog', { name: 'Version envoyée' })).toBeVisible();
       await expect(page.getByText(/Aucune nouvelle adaptation/)).toBeVisible();
+      expect(preparations).toBe(1);
+      expect(sends).toBe(1);
       await page.getByRole('button', { name: 'Mettre à jour sur Cookidoo' }).click();
       await expect.poll(() => sends).toBe(2);
       expect(preparations).toBe(1);

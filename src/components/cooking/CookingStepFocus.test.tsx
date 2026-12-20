@@ -165,3 +165,10 @@ describe('CookingStepFocus', () => {
     expect(screen.queryByText('À prévoir :')).not.toBeInTheDocument();
   });
 });
+
+it('propose un seul minuteur pour une durée longue répétée', () => {
+  const start = vi.fn();
+  render(<CookingStepFocus {...defaultProps} step={{ order: 1, duration_minutes: 90, text: 'Repos 1 h 30 (90 min).' }} idx={0} total={1} onStartTimer={start} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Minuteur 1:30:00' }));
+  expect(start).toHaveBeenCalledWith('Étape 1', 5400, 0);
+});

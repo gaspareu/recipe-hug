@@ -203,7 +203,7 @@ function InteractionDemo({ dark }: { dark: boolean }) {
   const theme = dark ? 'dark' : 'grimoire-light';
   const [name, setName] = useState('Velouté de courge');
   const [draft, setDraft] = useState(name);
-  const [view, setView] = useState<'recipe' | 'editor'>('recipe');
+  const [view, setView] = useState<'recipe' | 'editor' | 'book'>('recipe');
   return (
     <div className="space-y-5">
       <Card className="space-y-4 p-5">
@@ -260,6 +260,7 @@ function InteractionDemo({ dark }: { dark: boolean }) {
       <Card className="space-y-4 p-5">
         <h2 className="text-2xl">Chargement et transition</h2>
         <div className="flex flex-wrap gap-2">
+          <Button aria-pressed={view === 'book'} variant={view === 'book' ? 'default' : 'outline'} onClick={() => setView('book')}>Livre</Button>
           <Button aria-pressed={view === 'recipe'} variant={view === 'recipe' ? 'default' : 'outline'} onClick={() => setView('recipe')}>Fiche</Button>
           <Button aria-pressed={view === 'editor'} variant={view === 'editor' ? 'default' : 'outline'} onClick={() => setView('editor')}>Formulaire</Button>
         </div>

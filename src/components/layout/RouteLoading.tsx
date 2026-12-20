@@ -1,8 +1,22 @@
+import { ImageGallerySkeleton } from '@/components/ui/gallery-skeleton';
 import { Skeleton } from '@/components/ui/skeleton';
 
-type LoadingView = 'recipe' | 'editor' | 'page';
+type LoadingView = 'book' | 'recipe' | 'editor' | 'page';
 
 export function LoadingPreview({ view }: { view: LoadingView }) {
+  if (view === 'book') {
+    return (
+      <div aria-hidden="true" className="space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <Skeleton className="h-10 w-32" />
+          <Skeleton className="h-11 w-24" />
+        </div>
+        <Skeleton className="h-11 w-full max-w-sm rounded-2xl" />
+        <Skeleton className="h-11 w-full" />
+        <ImageGallerySkeleton />
+      </div>
+    );
+  }
   if (view === 'recipe') {
     return (
       <div aria-hidden="true" className="mx-auto max-w-5xl space-y-8">
@@ -49,7 +63,7 @@ export function RecipeLoading({ editing = false, label }: { editing?: boolean; l
 }
 
 export function RouteLoading({ label, pathname = '' }: { label: string; pathname?: string }) {
-  const view = /^\/(?:recipes|compositions)\/(new|[^/]+\/edit)$/.test(pathname) ? 'editor'
+  const view = pathname === '/dashboard' ? 'book' : /^\/(?:recipes|compositions)\/(new|[^/]+\/edit)$/.test(pathname) ? 'editor'
     : /^\/(?:recipes|compositions)\/[^/]+$/.test(pathname) ? 'recipe' : 'page';
   return (
     <div role="status" className="grimoire-loading min-h-dvh bg-background pt-[env(safe-area-inset-top)]">

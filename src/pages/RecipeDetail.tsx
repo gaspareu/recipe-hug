@@ -3,7 +3,7 @@ import { recipeMetadataPatch } from '@/lib/recipe-metadata';
 import { useCallback, useState, useMemo } from 'react';
 import { toast } from '@/components/ui/sonner';
 import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, ListChecks, ChefHat, History, MessageCircle } from 'lucide-react';
+import { ArrowLeft, ListOrdered, ListChecks, ChefHat, History, MessageCircle } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { RecipeImageDisplay } from '@/components/recipes/RecipeImageDisplay';
 import { ServingsControl } from '@/components/recipes/ServingsControl';
@@ -225,11 +225,17 @@ export default function RecipeDetail() {
       onError: (error) => toast(`Erreur : ${error.message}`, { description: "La génération d'image a échoué" }),
     });
   };
+  // Déplacement local sans ajouter une entrée à l’historique du Livre.
+  const jumpTo = (id: 'ingredients' | 'preparation') => {
+    const target = document.getElementById(id);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start' });
+  };
   const isAnalyzing = generateImage.isPending || analyze.showLoader;
 
   return (
     <MainLayout>
-      <div className="mx-auto max-w-5xl space-y-8 pb-32">
+      <div className="mx-auto max-w-5xl space-y-5 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:space-y-7">
         <nav className="flex items-center justify-between gap-2" aria-label="Actions de la fiche">
           <Button variant="ghost" onClick={returnToBook} className="min-h-11 px-0"><ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" /> Retour au livre</Button>
           <div className="flex items-center gap-1" data-testid="action-buttons">
@@ -240,16 +246,23 @@ export default function RecipeDetail() {
           </div>
         </nav>
         <header className="max-w-2xl space-y-3">
-          <RecipeIdentity recipe={recipe} />
           <RecipeDetailHeader title={recipe.title} description={recipe.ai_summary} />
-          <p className="text-sm text-muted-foreground">{totalSteps} étape{totalSteps > 1 ? 's' : ''} · {servings} portion{servings > 1 ? 's' : ''}</p>
+          <RecipeIdentity steps={steps} servings={servings} />
+          <nav aria-label="Dans cette recette" className="grid grid-cols-2 gap-2 lg:hidden">
+            <Button type="button" variant="outline" className="min-w-0 px-1" onClick={() => jumpTo('ingredients')}>
+              <ListChecks aria-hidden="true" />Ingrédients
+            </Button>
+            <Button type="button" variant="outline" className="min-w-0 px-1" onClick={() => jumpTo('preparation')}>
+              <ListOrdered aria-hidden="true" />Préparation
+            </Button>
+          </nav>
         </header>
         <ExportToCookidooButton key={recipe.id} recipeId={recipe.id} open={exportOpen} onOpenChange={setExportOpen} showTrigger={false} />
         <div className="max-w-xl">
           <RecipeImageDisplay recipeId={recipe.id} imageUrl={recipe.source_image_url} title={recipe.title} onImageChange={imageChange.run} onImageRemove={imageRemove.run} showTitleOverlay={false} showPlaceholder={false} />
         </div>
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
-        <section className="space-y-3" aria-label="Ingrédients et portions">
+        <section id="ingredients" tabIndex={-1} className="min-w-0 scroll-mt-24 space-y-3" aria-label="Ingrédients et portions">
           <ServingsControl value={servings} onChange={setServings} />
           {(!recipe.servings || recipe.servings <= 0) && <p className="text-sm text-muted-foreground">Quantités supposées pour 2 portions. <Link className="underline" to={`/recipes/${recipe.id}/edit`}>Préciser le rendement</Link></p>}
         {recipe.ingredients.length === 0 ? (
@@ -265,7 +278,7 @@ export default function RecipeDetail() {
         ) : (
           <Card className="rounded-none border-0 border-t border-border bg-transparent shadow-none">
             <IngredientChecklistWithHeader key={recipe.id} ingredients={ingredients} recipeId={id} renderHeader={toggleButton => (
-              <CardHeader className="pb-2">
+              <CardHeader className="px-0 pb-2 pt-4">
                 <CardTitle role="heading" aria-level={2} className="flex items-center justify-between font-solitreo text-2xl font-normal tracking-normal">
                   <span className="flex items-center gap-2">
                     <ListChecks className="h-5 w-5" />
@@ -279,14 +292,14 @@ export default function RecipeDetail() {
         )}
 
         </section>
-        <Card className="rounded-none border-0 border-t border-border bg-transparent shadow-none">
-          <CardHeader className="pb-2">
+        <Card id="preparation" tabIndex={-1} className="min-w-0 scroll-mt-24 rounded-none border-0 border-t border-border bg-transparent shadow-none">
+          <CardHeader className="px-0 pb-2 pt-4">
             <CardTitle role="heading" aria-level={2} className="flex items-center justify-between font-solitreo text-2xl font-normal tracking-normal">
               <span>Préparation</span>
-              {totalSteps > 0 && <span className="text-sm font-normal text-muted-foreground">{totalSteps} étapes</span>}
+              {totalSteps > 0 && <span className="text-sm font-normal text-muted-foreground">{totalSteps} étape{totalSteps > 1 ? 's' : ''}</span>}
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-0">
             <RecipeStepsList steps={steps} />
           </CardContent>
         </Card>
@@ -308,7 +321,7 @@ export default function RecipeDetail() {
         </Sheet>
 
         {/* Accès persistants à Chef et au mode cuisine. */}
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/80 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] backdrop-blur-xs">
+        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-md">
           <div className="mx-auto flex max-w-2xl gap-2">
             <Button
               onClick={() => setAssistantState({ recipeId: recipe.id, open: true })}
@@ -318,7 +331,7 @@ export default function RecipeDetail() {
               aria-label="Demander à Chef"
             >
               <MessageCircle className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" />
-              <span className="truncate">Demander à Chef</span>
+              <span className="truncate"><span className="hidden min-[360px]:inline">Demander à </span>Chef</span>
             </Button>
             {totalSteps > 0 && (
               <Button
