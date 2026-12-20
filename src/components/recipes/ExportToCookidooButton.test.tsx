@@ -28,7 +28,17 @@ describe('parcours Cookidoo', () => {
     Object.assign(state, { job: { id: 'old', status: 'success', warnings: [] } });
     render(<MemoryRouter><ExportToCookidooButton recipeId="r1" showTrigger={false} /></MemoryRouter>);
     expect(screen.getByRole('button', { name: /Disponible sur Cookidoo/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Disponible sur Cookidoo/ }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
+  });
+  it('signale la fin d’un envoi suivi depuis la fiche', () => {
+    Object.assign(state, { job: { id: 'ongoing', status: 'pending' } });
+    const page = () => <MemoryRouter><ExportToCookidooButton recipeId="r1" showTrigger={false} /></MemoryRouter>;
+    const view = render(page());
+    Object.assign(state, { job: { id: 'ongoing', status: 'success', warnings: [] } });
+    view.rerender(page());
+    expect(toast.success).toHaveBeenCalledTimes(1);
   });
   it('prépare une copie sans envoyer la recette ni annoncer un succès', async () => {
     renderButton();

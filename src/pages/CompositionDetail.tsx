@@ -56,7 +56,7 @@ export default function CompositionDetail() {
       <Button onClick={returnToBook} variant="ghost" className="min-h-11 px-0"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Retour au livre</Button>
       <header className="max-w-2xl space-y-3">
         <p className="text-sm font-medium text-primary">{isMenu ? 'Menu' : 'Plat composé'}</p>
-        <h1 className="font-solitreo text-3xl leading-tight sm:text-4xl">{composition.title}</h1>
+        <h1 className="font-solitreo text-balance text-3xl leading-tight [overflow-wrap:anywhere] sm:text-4xl">{composition.title}</h1>
         <p className="text-sm text-muted-foreground">{composition.items.length} élément{composition.items.length > 1 ? 's' : ''} · {servings} portion{servings > 1 ? 's' : ''}</p>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" className="min-h-11"><Link to={`/compositions/${id}/edit`}><Pencil className="h-4 w-4" aria-hidden="true" />{isMenu ? 'Modifier le menu' : 'Modifier la composition'}</Link></Button>
@@ -96,23 +96,23 @@ export default function CompositionDetail() {
                   <h3 className="font-semibold">{linkedRecipe?.title || linkedDish?.title || (recipesLoading ? 'Chargement…' : 'Élément inaccessible')}</h3>
                   {item.quantity_factor !== 1 && <p className="text-sm text-muted-foreground">Quantité × {item.quantity_factor}</p>}
                   {item.notes && <p className="text-base leading-relaxed">{item.notes}</p>}
-                  {linkedRecipe && <Link className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4" to={`/recipes/${linkedRecipe.id}`}>Voir la fiche</Link>}
+                  {linkedRecipe && <Link className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4" to={`/recipes/${linkedRecipe.id}`}>Voir la recette</Link>}
                   {linkedDish && <Link className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4" to={`/compositions/${linkedDish.id}`}>Voir le plat</Link>}
                 </div>
               </li>;
             })}</ol>
           </section>
           {composition.assembly_steps.length > 0 && <section className="space-y-4"><h2 className="border-t border-border pt-5 font-solitreo text-2xl">Dressage et service</h2><ol className="list-inside list-decimal space-y-3 text-base leading-relaxed">{composition.assembly_steps.map((step, index) => <li key={index}>{step}</li>)}</ol></section>}
-          <p className="text-sm text-muted-foreground">Le partage et l’export se font depuis chaque fiche liée.</p>
+          <p className="text-sm text-muted-foreground">Pour partager une recette ou l’envoyer vers Cookidoo, ouvrez-la depuis cette liste.</p>
         </div>
         <section className="min-w-0 space-y-4 lg:order-1" aria-labelledby="composition-ingredients">
           <ServingsControl value={servings} onChange={setServings} />
           <h2 id="composition-ingredients" className="border-t border-border pt-5 font-solitreo text-2xl">Ingrédients</h2>
-          {recipesLoading && <p role="status">Chargement des fiches liées…</p>}
-          {recipesError && <QueryError message="Impossible de charger les fiches liées." onRetry={() => void refetchRecipes()} />}
+          {recipesLoading && <p role="status">Chargement des recettes liées…</p>}
+          {recipesError && <QueryError message="Impossible de charger les recettes liées." onRetry={() => void refetchRecipes()} />}
           {previewError && <p role="alert" className="text-sm text-destructive">{previewError}</p>}
           {preview && <Tabs defaultValue="all" key={id}>
-            <TabsList className="h-auto w-full"><TabsTrigger value="all" className="min-h-11 flex-1">Ensemble</TabsTrigger><TabsTrigger value="segments" className="min-h-11 flex-1">Par préparation</TabsTrigger></TabsList>
+            <TabsList className="h-auto w-full"><TabsTrigger value="all" className="min-h-11 flex-1">Ensemble</TabsTrigger><TabsTrigger value="segments" className="min-h-11 flex-1">Par recette</TabsTrigger></TabsList>
             <TabsContent value="all"><IngredientChecklist key={`all-${id}`} ingredients={aggregateCookingIngredients(preview.ingredients)} /></TabsContent>
             <TabsContent value="segments" className="space-y-6">{preview.segments.map(segment => <div key={segment.key} className="space-y-2">
               <h3 className="font-semibold">{segment.course && `${segment.course} · `}{segment.recipe.title}</h3>

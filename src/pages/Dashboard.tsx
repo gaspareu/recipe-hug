@@ -115,12 +115,18 @@ export default function Dashboard() {
         {...swipeHandlers}
         style={swipeStyle}
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-solitreo font-bold text-foreground sm:text-3xl">Le Livre</h1>
-            {showCompositions && <p className="mt-1 text-sm text-muted-foreground">Réunissez plusieurs recettes dans un plat ou un menu.</p>}
-          </div>
-          {showRecipes && <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <h1 className="text-2xl font-solitreo font-bold text-foreground sm:text-3xl">Le Livre</h1>
+        <nav className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1 sm:max-w-sm" aria-label="Sections du Livre">
+          {(['Recettes', 'Compositions'] as const).map(label => {
+            const active = label === 'Recettes' ? showRecipes : showCompositions;
+            return <Button key={label} type="button" variant="ghost" aria-current={active ? 'page' : undefined}
+              onClick={() => setParam('section', label === 'Recettes' ? '' : 'compositions')}
+              className={`min-w-0 rounded-xl px-1 text-sm ${active ? 'bg-card text-primary shadow-sm hover:bg-card' : 'text-muted-foreground'}`}>
+              {label}
+            </Button>;
+          })}
+        </nav>
+        {showRecipes && <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-between">
             <Select value={sortBy} onValueChange={v => setParam('tri', v, 'recent')}>
               <SelectTrigger aria-label="Trier les recettes" aria-describedby={sortValueId} className="h-auto min-h-11 min-w-28 flex-1 text-sm sm:flex-none sm:w-auto">
                 <SelectValue id={sortValueId} />
@@ -132,24 +138,12 @@ export default function Dashboard() {
               </SelectContent>
             </Select>
             <Button asChild className="h-11 shrink-0 px-3">
-              <Link to="/recipes/new">
+              <Link to="/recipes/new" aria-label="Nouvelle recette">
                 <Plus className="h-4 w-4" />
-                Nouvelle recette
+                <span className="min-[360px]:hidden">Nouvelle</span><span className="hidden min-[360px]:inline">Nouvelle recette</span>
               </Link>
             </Button>
-          </div>}
-        </div>
-
-        <nav className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1 sm:max-w-sm" aria-label="Sections du Livre">
-          {(['Recettes', 'Compositions'] as const).map(label => {
-            const active = label === 'Recettes' ? showRecipes : showCompositions;
-            return <Button key={label} type="button" variant="ghost" aria-current={active ? 'page' : undefined}
-              onClick={() => setParam('section', label === 'Recettes' ? '' : 'compositions')}
-              className={`min-w-0 rounded-xl px-1 text-sm ${active ? 'bg-card text-primary shadow-sm hover:bg-card' : 'text-muted-foreground'}`}>
-              {label}
-            </Button>;
-          })}
-        </nav>
+        </div>}
         {showCompositions && <div className="grid grid-cols-2 gap-2 sm:flex">
           <Button asChild className="h-auto min-h-11 whitespace-normal px-2"><Link to="/compositions/new?kind=dish"><Plus aria-hidden="true" />Composer un plat</Link></Button>
           <Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal px-2"><Link to="/compositions/new?kind=menu"><Plus aria-hidden="true" />Créer un menu</Link></Button>
@@ -226,6 +220,7 @@ export default function Dashboard() {
             <h2 className="font-solitreo text-lg font-semibold text-foreground">
               {hasActiveFilters ? 'Aucun résultat' : showRecipes ? 'Aucune recette pour le moment' : 'Aucune composition pour le moment'}
             </h2>
+            {!hasActiveFilters && showCompositions && <p className="mt-1 max-w-xs text-sm text-muted-foreground">Réunissez plusieurs recettes dans un plat ou un menu.</p>}
             {hasActiveFilters && <p className="mt-1 text-sm text-muted-foreground">Modifiez la recherche ou les filtres.</p>}
           </div>
         )}

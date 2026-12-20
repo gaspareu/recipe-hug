@@ -47,7 +47,10 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
     if (!job) return;
     if (job.status === 'pending') { pendingJob.current = job.id; return; }
     if (notified.current.has(job.id + job.status)) return;
-    if (!open && job.status === 'success' && pendingJob.current !== job.id && !job.warnings?.some(w => !['no_image', 'image_not_transferred'].includes(w))) return;
+    if (!open && job.status === 'success' && pendingJob.current !== job.id && !job.warnings?.some(w => !['no_image', 'image_not_transferred'].includes(w))) {
+      notified.current.add(job.id + job.status);
+      return;
+    }
     notified.current.add(job.id + job.status);
     const seenKey = `cookidoo-notified:${job.id}:${job.status}`;
     if (sessionStorage.getItem(seenKey)) return;
@@ -84,6 +87,7 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
     : adaptation?.status === 'failed' ? 'Adaptation à reprendre'
     : adaptation?.status === 'ready' ? 'Version Cookidoo prête' : null;
   const sent = job?.status === 'success' && !!adaptation && job.adaptation_id === adaptation.id;
+  const connecting = !status.isLoading && !status.isError && !status.data?.configured;
   const current = sending || sent || job?.status === 'unknown' ? 2 : adaptation?.status === 'ready' ? 1 : 0;
 
   return (
@@ -110,9 +114,12 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
       <DialogContent className="max-w-xl gap-0 p-0 [&_button]:whitespace-normal [&_button]:min-h-11 [&_button]:h-auto">
         <DialogHeader className="border-b bg-muted/40 p-4 text-left sm:p-6">
           <p className="mb-2 flex min-h-7 items-center gap-2 pr-10 text-xs font-medium text-primary"><UtensilsCrossed className="size-4" aria-hidden="true" /> Thermomix TM7</p>
-          <DialogTitle className="font-serif text-2xl leading-tight">Envoyer vers Cookidoo</DialogTitle><DialogDescription className="leading-relaxed pt-2">
-          Vérifiez la copie pour votre TM7 avant l’envoi. Votre recette dans le Livre reste inchangée.
-        </DialogDescription>
+          <DialogTitle className="text-balance font-serif text-2xl leading-tight">
+            {connecting ? 'Connecter Cookidoo' : sent ? 'Version envoyée' : 'Envoyer vers Cookidoo'}
+          </DialogTitle>
+          <DialogDescription className={connecting ? 'sr-only' : 'pt-1 leading-relaxed'}>
+            {connecting ? 'Renseignez les identifiants de votre compte Cookidoo.' : 'Votre recette dans le Livre reste inchangée.'}
+          </DialogDescription>
           {status.data?.configured && <ol aria-label="Étapes de l’envoi" className="grid grid-cols-3 gap-1 pt-3 text-xs sm:text-sm">
             {['Adapter', 'Vérifier', 'Envoyer'].map((label, index) => {
               return <li key={label} aria-current={index === current ? 'step' : undefined} className={`flex flex-col items-center gap-1 rounded-xl py-1 font-medium sm:flex-row sm:justify-center sm:gap-2 ${index <= current ? 'text-primary' : 'text-muted-foreground'}`}>
@@ -130,18 +137,21 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
           <CookidooSettingsContent />
         </div> : <div className="space-y-4 p-4 text-sm leading-relaxed sm:p-6">
           {(adapting || sending) && <CookidooActivity key={sending ? `send-${job?.id ?? "starting"}` : `prepare-${adaptation?.id ?? "starting"}`} sending={sending} verifying={job?.phase === 'verifying'} startedAt={adapting ? adaptation?.started_at : undefined} />}
-          {summary && !adapting && !sending && <p role="status" aria-live="polite" className="font-medium">{summary}</p>}
+          {summary && !adapting && !sending && <p role="status" aria-live="polite" className="font-medium text-primary">{summary}</p>}
           {flow.unavailable && <p role="alert">{cookidooErrorMessage('backend_updating')}</p>}
           {(lastError || flow.error) && <div role="alert" className="space-y-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-3"><p>{lastError ?? cookidooErrorMessage('connection_unknown')}</p><Button variant="outline" onClick={() => void flow.refresh()}>Actualiser l’état</Button></div>}
-          {adaptation?.status === 'ready' && <p className="text-muted-foreground">Cette version est conservée pour vos prochains envois. {adaptation.reused ? 'Aucune nouvelle adaptation n’est nécessaire.' : ''}</p>}
+          {adaptation?.status === 'ready' && adaptation.reused && <p className="text-muted-foreground">Aucune nouvelle adaptation n’est nécessaire.</p>}
           {adaptation?.recipe && <div className="space-y-2 rounded-2xl border bg-muted/25 p-3 sm:p-4">
-            <p className="font-serif text-xl">Version pour Cookidoo</p>
-            <p>{adaptation.guided_steps} étape(s) avec commandes TM7 sur {adaptation.recipe.steps.length}.</p>
+            <p className="font-serif text-xl leading-tight">{adaptation.recipe.title}</p>
+            <p className="text-sm text-muted-foreground">
+              {adaptation.recipe.servings ? `${adaptation.recipe.servings} portion${adaptation.recipe.servings > 1 ? 's' : ''} · ` : ''}
+              {adaptation.guided_steps} étape{adaptation.guided_steps === 1 ? '' : 's'} avec commandes TM7 sur {adaptation.recipe.steps.length}
+            </p>
             {adaptation.changes.length > 0 && <details open><summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Ce qui a été adapté</summary><ul className="list-disc space-y-1 pl-5">{adaptation.changes.map((s, i) => <li key={i}>{s}</li>)}</ul></details>}
             <details><summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Ingrédients et mesures</summary><ul className="list-disc space-y-1 pl-5">{adaptation.ingredients.map((s, i) => <li key={i}>{s}</li>)}</ul></details>
             <details open><summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Étapes à envoyer</summary><ol className="list-decimal space-y-3 pl-5">{adaptation.recipe.steps.map(s => <li key={s.order} className="whitespace-pre-line">{s.text}</li>)}</ol></details>
             {adaptation.notes.length > 0 && <ul className="list-disc space-y-1 pl-5">{adaptation.notes.map((s, i) => <li key={i}>{s}</li>)}</ul>}
-            <p className="text-muted-foreground">Vérifiez les réglages proposés avant l’envoi. Les actions manuelles restent à réaliser à la main.</p>
+            <p className="text-muted-foreground">Vérifiez les réglages du TM7 avant de confirmer l’envoi.</p>
           </div>}
           {adaptation?.status === 'needs_input' && <div className="space-y-3 rounded-2xl border bg-muted/30 p-4">
             <p className="font-medium">Une précision manque</p><ul className="list-disc pl-5">{adaptation.blockers.map((s, i) => <li key={i}>{s}</li>)}</ul>

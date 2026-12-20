@@ -111,7 +111,7 @@ export default function CompositionEditor() {
         <header>
           <p className="text-sm uppercase tracking-widest text-muted-foreground">Le Livre</p>
           <h1 className="font-solitreo text-3xl">{id ? 'Modifier' : 'Créer'} {kind === 'menu' ? 'un menu' : 'un plat composé'}</h1>
-          <p className="text-sm text-muted-foreground">Les fiches restent indépendantes et leurs changements seront repris à la prochaine ouverture.</p>
+          <p className="text-sm text-muted-foreground">Si vous modifiez une recette, la composition sera mise à jour à sa prochaine ouverture.</p>
         </header>
 
         <div className="space-y-2"><Label htmlFor="composition-title">Nom *</Label><Input id="composition-title" value={title} onChange={event => setTitle(event.target.value)} placeholder={kind === 'menu' ? 'Dîner automnal' : 'Carottes, riz et yaourt'} /></div>
@@ -131,7 +131,7 @@ export default function CompositionEditor() {
                 <SelectTrigger aria-label={`Recette pour l’élément ${index + 1}`}><SelectValue placeholder={kind === 'menu' ? 'Choisir une recette ou un plat' : 'Choisir une recette'} /></SelectTrigger>
                 <SelectContent>{choices.map(choice => <SelectItem key={choice.key} value={choice.key}>{choice.label}</SelectItem>)}</SelectContent>
               </Select>
-              {item.recipe_id && recipes.find(recipe => recipe.id === item.recipe_id)?.servings == null && <p className="text-xs text-amber-700 dark:text-amber-300">Cette fiche n’indique pas son rendement. Les quantités utiliseront 2 portions comme base. <Link className="underline" to={`/recipes/${item.recipe_id}/edit`}>Corriger la fiche</Link></p>}
+              {item.recipe_id && recipes.find(recipe => recipe.id === item.recipe_id)?.servings == null && <p className="text-xs text-amber-700 dark:text-amber-300">Portions non précisées. Les quantités sont calculées sur une base de 2 portions. <Link className="underline" to={`/recipes/${item.recipe_id}/edit`}>Préciser les portions</Link></p>}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1"><Label htmlFor={`factor-${index}`}>Coefficient</Label><Input id={`factor-${index}`} type="number" min="0.1" max="100" step="0.1" value={item.quantity_factor} onChange={event => updateItem(index, { quantity_factor: Number(event.target.value) })} /></div>
                 {kind === 'menu' && <div className="space-y-1"><Label htmlFor={`course-${index}`}>Service</Label><Input id={`course-${index}`} value={item.course ?? ''} onChange={event => updateItem(index, { course: event.target.value })} placeholder="Entrée, plat, dessert…" /></div>}
