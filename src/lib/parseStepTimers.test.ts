@@ -39,3 +39,9 @@ describe('parseStepTimers', () => {
     expect(durations).toEqual([]);
   });
 });
+
+it('regroupe les heures et minutes sans proposer deux minuteurs', () => {
+  expect(parseStepTimers('Repos 1h30 puis 2 heures 5 minutes.').durations).toEqual([90, 125]);
+  expect(parseStepTimers('Cuisson 1,5 h puis 0 min.').durations).toEqual([90]);
+  expect(parseStepTimers('Repos 24 h, 30 g de sel.').durations).toEqual([1440]);
+});

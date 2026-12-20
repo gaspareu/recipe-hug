@@ -11,7 +11,7 @@ import { annotateCookingText, formatCookingQuantity } from '@/lib/cooking-ingred
 function Progress({ idx, total, completedIndexes }: { idx: number; total: number; completedIndexes?: ReadonlySet<number> }) {
   const completed = completedIndexes?.size ?? idx;
   return (
-    <div role="status" aria-atomic="true" className="mb-5 flex shrink-0 flex-wrap items-center justify-between gap-2">
+    <div role="status" aria-atomic="true" className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
       <span className="text-[13px] font-bold uppercase tracking-wide text-muted-foreground">
         Étape {idx + 1} sur {total}
       </span>
@@ -95,8 +95,8 @@ export function CookingStepFocus({
     const parsed = parseStepTimers(step.text);
     // Durées proposées : celles repérées dans le texte, complétées par la durée
     // structurée de l'étape si elle n'est pas déjà détectée.
-    const minutes = [...parsed.durations];
-    if (step.duration_minutes && !minutes.includes(step.duration_minutes)) {
+    const minutes = [...new Set(parsed.durations)];
+    if (step.duration_minutes && step.duration_minutes > 0 && Number.isFinite(step.duration_minutes) && !minutes.includes(step.duration_minutes)) {
       minutes.push(step.duration_minutes);
     }
     return { segments: parsed.segments, offeredMinutes: minutes };
@@ -133,19 +133,19 @@ export function CookingStepFocus({
   const missingIngredients = ingredients.filter(ingredient => !annotatedIngredients.has(ingredient));
 
   return (
-    <div ref={panel} className="flex h-full flex-col overflow-y-auto px-[22px] pb-4 pt-[22px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div ref={panel} className="flex h-full flex-col overflow-y-auto overscroll-contain px-4 py-4 min-[390px]:px-6">
       <Progress idx={idx} total={total} completedIndexes={completedIndexes} />
       <div key={idx} className="flex-1 animate-cook-fade-up [overflow-wrap:anywhere]">
-        {title && <h2 className="mb-3 text-center font-solitreo text-3xl sm:text-4xl leading-tight text-primary text-pretty">
+        {title && <h2 className="mb-3 text-center font-solitreo text-2xl min-[390px]:text-3xl sm:text-4xl leading-tight text-primary text-pretty">
           {title}
         </h2>}
         <Instruction className={cn('mt-1 text-pretty',
-          singleInstruction ? 'font-solitreo text-3xl font-medium leading-snug text-primary' : 'font-crimson text-[25px] leading-relaxed text-foreground')}>
+          singleInstruction ? 'font-solitreo text-2xl min-[390px]:text-3xl font-medium leading-snug text-primary' : 'font-crimson text-[21px] leading-relaxed min-[390px]:text-[23px] sm:text-[25px] text-foreground')}>
           {segments.map((seg, i) =>
             seg.isDuration ? (
               <strong
                 key={i}
-                className="whitespace-nowrap font-bold text-secondary underline decoration-accent/70 underline-offset-[3px]"
+                className="font-bold text-secondary underline decoration-accent/70 underline-offset-[3px]"
               >
                 {seg.text}
               </strong>

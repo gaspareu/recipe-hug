@@ -89,7 +89,7 @@ describe('CookingMode — quantités', () => {
     expect(screen.getByText('(300 g)')).toBeInTheDocument();
     expect(screen.getByText('(180 ml)')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ajuster les quantités pour 6 portions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ingrédients · Ajuster les quantités pour 6 portions' }));
     expect(screen.getByRole('dialog', { name: 'Tous les ingrédients' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Augmenter les portions' }));
