@@ -325,7 +325,7 @@ export default function MealPlanning() {
                 return `${mt?.label} — ${DAY_NAMES[addingMeal.dayIndex]} ${format(day, 'd MMM', { locale: fr })}`;
               })()}
             </DialogTitle>
-            <DialogDescription className="sr-only">Choisissez une fiche du livre ou saisissez un repas libre.</DialogDescription>
+            <DialogDescription className="sr-only">Choisissez une recette ou une composition du Livre, ou saisissez un repas libre.</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-1">
@@ -377,7 +377,7 @@ export default function MealPlanning() {
 
             {(choicesLoading || choicesError || matchingChoices.length > 0) && (
               <div className="space-y-2">
-                <p className="text-sm font-medium text-foreground">Plat composé ou menu</p>
+                <p className="text-sm font-medium text-foreground">Choisir une composition</p>
                 {choicesLoading && <p role="status" className="text-sm text-muted-foreground">Chargement des compositions…</p>}
                 {choicesError && <QueryError message="Impossible de charger les compositions." onRetry={() => void refetchChoices()} />}
                 {matchingChoices.length > 0 && <div className="max-h-36 divide-y overflow-y-auto rounded-md border">

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/** Formate un nombre de secondes en `m:ss` (ex : 360 → « 6:00 »). */
+/** Le compte à rebours passe en h:mm:ss à partir d'une heure. */
 export function formatTimer(seconds: number): string {
-  const safe = Math.max(0, Math.floor(seconds));
-  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+  const safe = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor(safe / 60) % 60;
+  const suffix = String(safe % 60).padStart(2, '0');
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${suffix}` : `${minutes}:${suffix}`;
 }
 
 export interface CookingTimer {
@@ -30,52 +33,65 @@ interface UseCookingTimersOptions {
  * appelé exactement une fois.
  */
 export function useCookingTimers({ onTimerDone }: UseCookingTimersOptions = {}) {
-  const [timers, setTimers] = useState<CookingTimer[]>([]);
-
-  // onTimerDone lu via ref pour éviter de relancer l'interval à chaque rendu.
-  // Mise à jour après le commit (la ref n'est lue que dans le callback d'interval).
-  const onTimerDoneRef = useRef(onTimerDone);
-  useEffect(() => {
-    onTimerDoneRef.current = onTimerDone;
-  });
+  type SessionTimer = CookingTimer & { deadline: number; leftMs: number };
+  const [timers, setTimers] = useState<SessionTimer[]>([]);
+  const announced = useRef(new Set<string>());
+  const running = timers.some(timer => timer.running);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setTimers(prev => {
+    for (const timer of timers) {
+      if (!timer.done || announced.current.has(timer.id)) continue;
+      announced.current.add(timer.id);
+      onTimerDone?.(timer);
+    }
+  }, [timers, onTimerDone]);
+
+  useEffect(() => {
+    if (!running) return;
+    // Safari peut suspendre les intervalles en arrière-plan. Repartir de
+    // l’échéance réelle, sans rejouer les secondes manquées au retour.
+    const sync = () => {
+      const now = Date.now();
+      setTimers(previous => {
         let changed = false;
-        const next = prev.map(timer => {
-          if (!timer.running || timer.done) return timer;
+        const next = previous.map(timer => {
+          if (!timer.running) return timer;
+          const remaining = Math.max(0, Math.ceil((timer.deadline - now) / 1000));
+          if (remaining === timer.remaining) return timer;
           changed = true;
-          if (timer.remaining <= 1) {
-            const finished = { ...timer, remaining: 0, running: false, done: true };
-            onTimerDoneRef.current?.(finished);
-            return finished;
-          }
-          return { ...timer, remaining: timer.remaining - 1 };
+          return { ...timer, remaining, running: remaining > 0, done: remaining === 0 };
         });
-        return changed ? next : prev;
+        return changed ? next : previous;
       });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, []);
+    };
+    const interval = setInterval(sync, 1000);
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('pageshow', sync);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('pageshow', sync);
+    };
+  }, [running]);
 
   const addTimer = useCallback((label: string, seconds: number, stepIndex: number) => {
-    setTimers(prev => [
-      ...prev,
-      {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        label,
-        total: seconds,
-        remaining: seconds,
-        running: true,
-        done: false,
-        stepIndex,
-      },
-    ]);
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+    const now = Date.now();
+    const id = `${now}-${Math.random().toString(36).slice(2)}`;
+    setTimers(prev => [...prev, {
+      id, label, stepIndex, total: seconds, remaining: Math.ceil(seconds),
+      deadline: now + seconds * 1000, leftMs: seconds * 1000, running: true, done: false,
+    }]);
   }, []);
 
   const toggleTimer = useCallback((id: string) => {
-    setTimers(prev => prev.map(t => (t.id === id ? { ...t, running: !t.running } : t)));
+    const now = Date.now();
+    setTimers(prev => prev.map(timer => {
+      if (timer.id !== id || timer.done) return timer;
+      if (!timer.running) return { ...timer, deadline: now + timer.leftMs, running: true };
+      const leftMs = Math.max(0, timer.deadline - now);
+      return { ...timer, running: false, leftMs, remaining: Math.ceil(leftMs / 1000), done: leftMs === 0 };
+    }));
   }, []);
 
   const dismissTimer = useCallback((id: string) => {

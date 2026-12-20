@@ -479,7 +479,7 @@ export function ChatInterface({
       <div className="relative z-10 shrink-0 border-t border-border bg-background/80 p-4 backdrop-blur-xs" data-no-swipe-nav>
         {/* Input container */}
         <div
-          className="relative z-10 mx-auto w-full max-w-[800px] rounded-3xl border border-border bg-card px-3 pb-2 pt-3 shadow-[var(--shadow-card)] transition-shadow motion-reduce:transition-none focus-within:ring-2 focus-within:ring-ring"
+          className="relative z-10 mx-auto w-full max-w-[800px] rounded-3xl border border-border bg-card px-3 pb-2 pt-1 shadow-[var(--shadow-card)] transition-shadow motion-reduce:transition-none focus-within:ring-2 focus-within:ring-ring"
           data-testid="chat-composer"
         >
           {selectedImage && (
@@ -514,7 +514,7 @@ export function ChatInterface({
             aria-label={isListening ? 'Parlez...' : placeholder}
             aria-describedby={keyboardHelpId}
             enterKeyHint={isMobileInput ? 'enter' : 'send'}
-            className="max-h-[120px] min-h-7 w-full resize-none overflow-y-auto border-0 bg-transparent px-1 py-0 text-base leading-6 text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="block max-h-[120px] min-h-11 w-full resize-none overflow-y-auto border-0 bg-transparent px-1 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             rows={1}
             disabled={isListening}
           />
@@ -524,7 +524,7 @@ export function ChatInterface({
 
           <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImageSelect} className="hidden" aria-hidden="true" tabIndex={-1} />
 
-          <div className="mt-1 flex min-h-11 items-center justify-between gap-2" data-testid="composer-actions">
+          <div className="flex min-h-11 items-center justify-between gap-2" data-testid="composer-actions">
             <TooltipProvider>
               <Popover>
                 <Tooltip>

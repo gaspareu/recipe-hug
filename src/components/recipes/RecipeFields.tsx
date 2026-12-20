@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { RecipeEntryKind, RecipeStatus } from '@/types/recipe';
+import type { RecipeStatus } from '@/types/recipe';
 
 const AVAILABLE_TAGS = [
   'protéines', 'fibres', 'léger', 'végétarien', 'végan',
@@ -34,11 +34,7 @@ interface RecipeFieldsProps {
   onTags: (tags: string[]) => void;
 }
 
-type Classification =
-  | { editing: true; entryKind: RecipeEntryKind | null; onKind: (value: RecipeEntryKind | null) => void }
-  | { editing?: false; entryKind: RecipeEntryKind | ''; onKind: (value: RecipeEntryKind) => void };
-
-export function RecipeFields(props: RecipeFieldsProps & Classification) {
+export function RecipeFields(props: RecipeFieldsProps) {
   const { title, servings, status, season, tags, disabled, onTitle, onServings, onSeason, onStatus, onTags } = props;
   const id = useId();
   return (
@@ -47,23 +43,6 @@ export function RecipeFields(props: RecipeFieldsProps & Classification) {
         <Label htmlFor={id + '-title'}>Titre *</Label>
         <Input id={id + '-title'} placeholder="Ex: Tarte aux pommes de mamie" value={title}
           disabled={disabled} aria-required onChange={event => onTitle(event.target.value)} />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor={id + '-kind'}>Type de fiche{!props.editing && ' *'}</Label>
-        <Select disabled={disabled} value={props.entryKind ?? 'unclassified'} onValueChange={value => {
-          if (value === 'preparation' || value === 'complete_dish') props.onKind(value);
-          else if (props.editing && value === 'unclassified') props.onKind(null);
-        }}>
-          <SelectTrigger id={id + '-kind'} aria-required={!props.editing}>
-            <SelectValue placeholder="Choisir un type" />
-          </SelectTrigger>
-          <SelectContent>
-            {props.editing && <SelectItem value="unclassified">À classer</SelectItem>}
-            <SelectItem value="preparation">Préparation ou accompagnement</SelectItem>
-            <SelectItem value="complete_dish">Plat complet</SelectItem>
-          </SelectContent>
-        </Select>
-        <p className="text-sm text-muted-foreground">Une préparation peut être associée à d’autres fiches pour former un plat.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-2">
