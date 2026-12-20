@@ -119,12 +119,12 @@ export function ComposedCookingMode({ target, recipes, compositions, onClose }: 
       </header>
       <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3.5 pb-2" aria-label="Accès direct aux préparations">
         {navigationTargets.map(target => <Button key={target.key} variant={!done && current.segmentKey === target.key ? 'secondary' : 'ghost'}
-          size="sm" className="min-h-11 shrink-0 whitespace-nowrap" aria-current={!done && current.segmentKey === target.key ? 'step' : undefined}
-          onClick={() => setProgress(previous => ({ ...previous, index: target.stepIndex }))}>{target.label}</Button>)}
+          size="sm" className="min-h-11 max-w-full shrink-0 whitespace-nowrap" aria-current={!done && current.segmentKey === target.key ? 'step' : undefined}
+          onClick={() => setProgress(previous => ({ ...previous, index: target.stepIndex }))}><span className="truncate">{target.label}</span></Button>)}
       </nav>
       <CookingTimerBar timers={timers} servings={servings} onOpenIngredients={() => setIngredientsOpen(true)} onToggle={toggleTimer} onDismiss={dismissTimer} />
       {!done && <div className="border-b border-border px-4 py-2 text-sm" aria-live="polite">
-        <span className="font-semibold">{current.course ? `${current.course} · ` : ''}{current.sourceTitle}</span>
+        <span className="font-semibold [overflow-wrap:anywhere]">{current.course ? `${current.course} · ` : ''}{current.sourceTitle}</span>
         <span className="ml-2 text-muted-foreground">{index + 1}/{run.steps.length}</span>
       </div>}
       <div className="min-h-0 flex-1">
@@ -136,9 +136,9 @@ export function ComposedCookingMode({ target, recipes, compositions, onClose }: 
       </div>
       {!done && <nav className="flex shrink-0 gap-2 border-t border-border bg-background px-3.5 pb-3 pt-3" aria-label="Étapes de cuisine">
         <Button variant="outline" size="icon" className="h-12 w-12" disabled={index === 0} onClick={() => setProgress(previous => ({ ...previous, index: previous.index - 1 }))} aria-label="Étape précédente"><ChevronLeft className="h-5 w-5" /></Button>
-        <Button className="h-12 flex-1" onClick={() => setProgress(previous => advanceCookingRun(run.steps, previous.index, previous.completed))}>{willFinish ? 'Terminer' : lastStep ? 'Reprendre les étapes restantes' : 'Étape suivante'} {willFinish ? <Check className="ml-2 h-4 w-4" /> : <ArrowRight className="ml-2 h-4 w-4" />}</Button>
+        <Button className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal leading-tight" onClick={() => setProgress(previous => advanceCookingRun(run.steps, previous.index, previous.completed))}>{willFinish ? 'Terminer' : lastStep ? 'Reprendre les étapes restantes' : 'Étape suivante'} {willFinish ? <Check className="ml-2 h-4 w-4" /> : <ArrowRight className="ml-2 h-4 w-4" />}</Button>
       </nav>}
-      <Button variant="ghost" className="h-12 w-full shrink-0 rounded-none border-t border-border pb-[env(safe-area-inset-bottom)]" onClick={() => setChatOpen(true)}><ChefHat className="mr-2 h-4 w-4" /> Chef · {current.assembly ? 'Dressage' : activeSegment.recipe.title}</Button>
+      <Button variant="ghost" className="h-auto min-h-12 w-full shrink-0 rounded-none border-t border-border pt-3 pb-[calc(.75rem+env(safe-area-inset-bottom))]" onClick={() => setChatOpen(true)}><ChefHat aria-hidden="true" /><span className="truncate">Chef · {current.assembly ? 'Dressage' : activeSegment.recipe.title}</span></Button>
       <CookingChatSheet open={chatOpen} onOpenChange={setChatOpen} autoListen={false} recipeTitle={run.title} recipeServings={servings}
         completedStepsCount={completedKeys.length} context="cooking" messages={chat.messages} isStreaming={chat.isStreaming}
         toolActivity={chat.toolActivity} isSavingRecipe={chat.isSavingRecipe} sendMessage={chat.sendMessage}

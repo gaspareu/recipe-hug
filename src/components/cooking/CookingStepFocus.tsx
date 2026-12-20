@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
-import { Timer } from 'lucide-react';
+import { ProgressTrack } from '@/components/ui/progress-track';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { Check, Timer } from 'lucide-react';
 import type { Ingredient, Step } from '@/types/recipe';
 import { cn } from '@/lib/utils';
 import { parseStepTimers } from '@/lib/parseStepTimers';
@@ -8,22 +9,31 @@ import { deriveStepTitle } from '@/lib/step-title';
 import { annotateCookingText, formatCookingQuantity } from '@/lib/cooking-ingredients';
 
 function Progress({ idx, total, completedIndexes }: { idx: number; total: number; completedIndexes?: ReadonlySet<number> }) {
+  const completed = completedIndexes?.size ?? idx;
   return (
-    <div className="mb-5 flex items-center justify-between">
+    <div role="status" aria-atomic="true" className="mb-5 flex shrink-0 flex-wrap items-center justify-between gap-2">
       <span className="text-[13px] font-bold uppercase tracking-wide text-muted-foreground">
         Étape {idx + 1} sur {total}
       </span>
-      <div className="flex gap-1.5" aria-hidden="true">
-        {Array.from({ length: total }).map((_, i) => (
-          <span
-            key={i}
-            className={cn(
-              'h-[7px] rounded-full transition-[width] duration-200',
-              i === idx ? 'w-[22px] bg-accent' : (completedIndexes ? completedIndexes.has(i) : i < idx) ? 'w-[7px] bg-primary' : 'w-[7px] bg-border',
-            )}
-          />
-        ))}
-      </div>
+      <span className="sr-only">{completed} {completed === 1 ? 'étape validée' : 'étapes validées'}</span>
+      {total <= 6 ? (
+        <div className="flex items-center gap-1" aria-hidden="true">
+          {Array.from({ length: total }, (_, i) => {
+            const checked = completedIndexes ? completedIndexes.has(i) : i < idx;
+            return (
+              <span key={i} className={cn(
+                'grid size-4 place-items-center rounded-full transition-colors',
+                i === idx ? 'border-2 border-primary' : checked ? 'bg-primary text-primary-foreground' : 'bg-muted',
+              )}>
+                {i === idx ? <span className="size-1.5 rounded-full bg-primary" />
+                  : checked && <Check className="size-3 motion-safe:animate-[cook-pop_200ms_ease-out_both]" />}
+              </span>
+            );
+          })}
+        </div>
+      ) : (
+        <ProgressTrack count={completed} total={total} className="w-28 max-w-full" />
+      )}
     </div>
   );
 }
@@ -76,6 +86,11 @@ export function CookingStepFocus({
   hasActiveTimer,
   completedIndexes,
 }: CookingStepFocusProps) {
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (panel.current) panel.current.scrollTop = 0;
+  }, [idx]);
+
   const { segments, offeredMinutes } = useMemo(() => {
     const parsed = parseStepTimers(step.text);
     // Durées proposées : celles repérées dans le texte, complétées par la durée
@@ -88,9 +103,12 @@ export function CookingStepFocus({
   }, [step.text, step.duration_minutes]);
 
   const stepLabel = `Étape ${idx + 1}`;
+  // Pour une consigne courte sans titre, les quantités et durées restent dans le texte unique.
+  const singleInstruction = !step.title?.trim() && !!step.text?.trim() && step.text.trim().length <= 100;
+  const Instruction = singleInstruction ? 'h2' : 'p';
   const titleSegments = useMemo(
-    () => annotateCookingText(deriveStepTitle(step, idx), ingredients),
-    [step, idx, ingredients],
+    () => singleInstruction ? [] : annotateCookingText(deriveStepTitle(step, idx), ingredients),
+    [singleInstruction, step, idx, ingredients],
   );
   const title = useMemo(
     () => titleSegments
@@ -115,13 +133,14 @@ export function CookingStepFocus({
   const missingIngredients = ingredients.filter(ingredient => !annotatedIngredients.has(ingredient));
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto px-[22px] pb-4 pt-[22px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div ref={panel} className="flex h-full flex-col overflow-y-auto px-[22px] pb-4 pt-[22px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <Progress idx={idx} total={total} completedIndexes={completedIndexes} />
-      <div key={idx} className="flex-1 animate-cook-fade-up">
-        <h2 className="mb-3 text-center font-solitreo text-4xl leading-tight text-primary text-pretty">
+      <div key={idx} className="flex-1 animate-cook-fade-up [overflow-wrap:anywhere]">
+        {title && <h2 className="mb-3 text-center font-solitreo text-3xl sm:text-4xl leading-tight text-primary text-pretty">
           {title}
-        </h2>
-        <p className="mt-1 font-crimson text-[25px] leading-relaxed text-foreground text-pretty">
+        </h2>}
+        <Instruction className={cn('mt-1 text-pretty',
+          singleInstruction ? 'font-solitreo text-3xl font-medium leading-snug text-primary' : 'font-crimson text-[25px] leading-relaxed text-foreground')}>
           {segments.map((seg, i) =>
             seg.isDuration ? (
               <strong
@@ -154,7 +173,7 @@ export function CookingStepFocus({
               })
             ),
           )}
-        </p>
+        </Instruction>
 
         {missingIngredients.length > 0 && (
           <p className="mt-4 font-crimson text-base leading-snug text-muted-foreground">

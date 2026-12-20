@@ -1,3 +1,4 @@
+import { MissingPage } from '@/components/layout/MissingPage';
 import { recipeMetadataPatch } from '@/lib/recipe-metadata';
 import { useCallback, useState, useMemo } from 'react';
 import { toast } from '@/components/ui/sonner';
@@ -17,7 +18,7 @@ import { RecipeVersionHistory } from '@/components/recipes/RecipeVersionHistory'
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { QueryError } from '@/components/ui/query-error';
-import { Skeleton } from '@/components/ui/skeleton';
+import { RecipeLoading } from '@/components/layout/RouteLoading';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { FavoriteToggle } from '@/components/recipes/FavoriteToggle';
@@ -206,14 +207,14 @@ export default function RecipeDetail() {
   );
 
   if (isLoading) {
-    return <MainLayout><div className="max-w-2xl mx-auto space-y-6"><Skeleton className="h-10 w-48" /><Skeleton className="h-[200px]" /><Skeleton className="h-[200px]" /></div></MainLayout>;
+    return <MainLayout><RecipeLoading /></MainLayout>;
   }
   if (isError && !recipe) {
     return <MainLayout><QueryError message="Impossible de charger cette recette." onRetry={() => void refetch()} retrying={isFetching} /></MainLayout>;
   }
 
   if (!recipe) {
-    return <MainLayout><div className="text-center py-12"><p className="text-muted-foreground">Recette introuvable</p><Button asChild className="mt-4"><Link to="/dashboard">Retour au Livre</Link></Button></div></MainLayout>;
+    return <MainLayout><MissingPage kind="recipe" /></MainLayout>;
   }
 
   const handleAnalyzeAndGenerate = () => {
@@ -299,7 +300,7 @@ export default function RecipeDetail() {
         {/* Historique des versions (ouvert depuis le menu d'actions) */}
         <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
           <SheetContent className="w-full sm:w-[400px] md:w-[540px] max-w-full flex flex-col p-0">
-            <SheetHeader className="p-4 pb-2 border-b">
+            <SheetHeader className="border-b p-4 pb-3 pr-14 pt-[calc(1rem+env(safe-area-inset-top))] text-left">
               <SheetTitle className="flex items-center gap-2"><History className="h-4 w-4" />Historique des versions</SheetTitle>
             </SheetHeader>
             <RecipeVersionHistory recipeId={recipe.id} onRestore={() => setHistoryOpen(false)} />

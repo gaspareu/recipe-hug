@@ -33,16 +33,16 @@ export function RouteError() {
         <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
           <AlertTriangle className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
         </div>
-        <h1 className="text-xl font-semibold text-foreground">{title}</h1>
+        <h1 className="font-solitreo text-3xl font-semibold text-foreground">{title}</h1>
         <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
       </div>
       <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
-        <Button className="flex-1" onClick={() => window.location.reload()}>
-          <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+        <Button className="min-h-11 sm:flex-1" onClick={() => window.location.reload()}>
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
           Actualiser
         </Button>
-        <Button variant="outline" className="flex-1" onClick={() => navigate('/home')}>
-          <Home className="mr-2 h-4 w-4" aria-hidden="true" />
+        <Button variant="outline" className="min-h-11 sm:flex-1" onClick={() => navigate('/home')}>
+          <Home className="h-4 w-4" aria-hidden="true" />
           Accueil
         </Button>
       </div>
