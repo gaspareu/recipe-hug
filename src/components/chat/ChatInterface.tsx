@@ -479,7 +479,7 @@ export function ChatInterface({
       <div className="relative z-10 shrink-0 border-t border-border bg-background/80 p-4 backdrop-blur-xs" data-no-swipe-nav>
         {/* Input container */}
         <div
-          className="relative z-10 mx-auto w-full max-w-[800px] rounded-[24px] border border-border/50 bg-muted px-3 pb-2 pt-3 transition-shadow motion-reduce:transition-none focus-within:border-primary/30 focus-within:ring-1 focus-within:ring-primary/30"
+          className="relative z-10 mx-auto w-full max-w-[800px] rounded-3xl border border-border bg-card px-3 pb-2 pt-1 shadow-[var(--shadow-card)] transition-shadow motion-reduce:transition-none focus-within:ring-2 focus-within:ring-ring"
           data-testid="chat-composer"
         >
           {selectedImage && (
@@ -514,7 +514,7 @@ export function ChatInterface({
             aria-label={isListening ? 'Parlez...' : placeholder}
             aria-describedby={keyboardHelpId}
             enterKeyHint={isMobileInput ? 'enter' : 'send'}
-            className="max-h-[120px] min-h-7 w-full resize-none overflow-y-auto border-0 bg-transparent px-1 py-0 text-base leading-6 text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="block max-h-[120px] min-h-11 w-full resize-none overflow-y-auto border-0 bg-transparent px-1 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             rows={1}
             disabled={isListening}
           />
@@ -524,15 +524,15 @@ export function ChatInterface({
 
           <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImageSelect} className="hidden" aria-hidden="true" tabIndex={-1} />
 
-          <div className="mt-1 flex min-h-11 items-center justify-between gap-2" data-testid="composer-actions">
+          <div className="flex min-h-11 items-center justify-between gap-2" data-testid="composer-actions">
             <TooltipProvider>
               <Popover>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <PopoverTrigger asChild>
-                      <button aria-label="Ajouter une pièce jointe" aria-haspopup="true" className="flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full border border-border transition-colors hover:bg-accent" disabled={isListening}>
+                      <Button type="button" size="icon" variant="outline" aria-label="Ajouter une pièce jointe" aria-haspopup="true" className="shrink-0 rounded-full" disabled={isListening}>
                         <Plus className="h-5 w-5 text-foreground" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </PopoverTrigger>
                   </TooltipTrigger>
                   <TooltipContent side="top"><p>Ajouter</p></TooltipContent>
@@ -557,7 +557,9 @@ export function ChatInterface({
             </TooltipProvider>
 
             {/* Une cible stable évite de déplacer le focus lors du changement d'action. */}
-            <button
+            <Button
+              size="icon"
+              variant={isStreaming || hasDraft || isListening ? "default" : "ghost"}
               type="button"
               onPointerDown={event => {
                 // L'envoi et l'arrêt ne doivent pas voler le focus au brouillon.
@@ -571,7 +573,7 @@ export function ChatInterface({
                 else startListening();
               }}
               disabled={isStreaming ? !stopGeneration : isConnecting}
-              className={`flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full transition-colors motion-reduce:transition-none ${isStreaming || hasDraft ? 'bg-foreground text-background hover:bg-foreground/90' : isListening ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-accent'}`}
+              className="shrink-0 rounded-full"
               title={isStreaming ? 'Arrêter la génération' : hasDraft ? 'Envoyer' : isConnecting ? 'Connexion...' : isListening ? "Arrêter l'écoute" : 'Dicter'}
               aria-label={isStreaming ? 'Arrêter la génération' : hasDraft ? 'Envoyer le message' : isConnecting ? 'Connexion en cours...' : isListening ? "Arrêter l'écoute" : 'Dicter un message'}
               aria-pressed={!isStreaming && !hasDraft ? isListening : undefined}
@@ -580,7 +582,7 @@ export function ChatInterface({
                 : hasDraft ? <ArrowUp className="h-5 w-5" aria-hidden="true" />
                 : isListening ? <SoundWaveIndicator />
                 : <Mic className="h-5 w-5" aria-hidden="true" />}
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -594,7 +596,7 @@ export function ChatInterface({
               transition={{ duration: prefersReducedMotion ? 0 : 0.3, ease: 'easeInOut' }}
               className="mt-3 flex items-center justify-center gap-2"
             >
-              <button onClick={stopSpeaking} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10">
+              <button onClick={stopSpeaking} className="min-h-11 text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10">
                 <SoundWaveIndicator className="h-4" barCount={5} />
                 <span>Chef parle... (cliquez pour arrêter)</span>
               </button>
@@ -612,7 +614,7 @@ export function ChatInterface({
               transition={{ duration: prefersReducedMotion ? 0 : 0.3, ease: 'easeInOut' }}
               className="mt-3 flex items-center justify-center"
             >
-              <button onClick={toggleVoice} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted" title="Désactiver le mode vocal" aria-label="Désactiver le mode vocal" aria-pressed={true}>
+              <button onClick={toggleVoice} className="min-h-11 text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted" title="Désactiver le mode vocal" aria-label="Désactiver le mode vocal" aria-pressed={true}>
                 <Mic className="h-3.5 w-3.5" />
                 <span>Mode vocal activé</span>
                 <MicOff className="h-3.5 w-3.5" />

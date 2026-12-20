@@ -412,6 +412,7 @@ describe("ChatInterface — accessibilité", () => {
       render(<ChatInterface {...defaultProps} />);
       const textarea = screen.getByRole("textbox");
       expect(textarea).toHaveAttribute("aria-label", "Poser une question");
+      expect(textarea).toHaveClass("min-h-11", "text-base");
     });
 
     it("le textarea a un aria-label personnalisé quand placeholder est fourni", () => {

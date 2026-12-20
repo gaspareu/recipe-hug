@@ -1,19 +1,12 @@
+import { MissingPage } from '@/components/layout/MissingPage';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useBlocker } from 'react-router-dom';
-import { ArrowLeft, Save, X, Trash2 } from 'lucide-react';
+import { Save, Trash2 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/sonner';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { RecipeFields } from '@/components/recipes/RecipeFields';
+import { RecipeEditorHeader } from '@/components/recipes/RecipeEditorHeader';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,7 +19,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { QueryError } from '@/components/ui/query-error';
-import { Skeleton } from '@/components/ui/skeleton';
+import { RecipeLoading } from '@/components/layout/RouteLoading';
 import { IngredientEditor } from '@/components/recipes/IngredientEditor';
 import { StepsEditor } from '@/components/recipes/StepsEditor';
 import { useRecipe, useUpdateRecipe, useDeleteRecipe } from '@/hooks/useRecipes';
@@ -34,15 +27,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { CollapsibleSection } from '@/components/profile/CollapsibleSection';
 import { fadeInUpVariants, fadeInUpTransition } from '@/lib/motion';
 
-import type { Ingredient, Step, RecipeStatus, RecipeEntryKind } from '@/types/recipe';
-
-const AVAILABLE_TAGS = [
-  'protéines', 'fibres', 'léger', 'végétarien', 'végan',
-  'sans gluten', 'sans lactose', 'vitamines', 'fer',
-  'oméga-3', 'énergétique', 'réconfortant'
-];
-
-const SEASONS = ['printemps', 'été', 'automne', 'hiver', 'toutes saisons'];
+import type { Ingredient, Step, RecipeStatus } from '@/types/recipe';
 
 export default function RecipeEdit() {
   const { id } = useParams<{ id: string }>();
@@ -56,7 +41,6 @@ export default function RecipeEdit() {
   const [title, setTitle] = useState('');
   const [servings, setServings] = useState<number | ''>('');
   const [status, setStatus] = useState<RecipeStatus>('draft');
-  const [entryKind, setEntryKind] = useState<RecipeEntryKind | null>(null);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [steps, setSteps] = useState<Step[]>([]);
   const [nutritionTags, setNutritionTags] = useState<string[]>([]);
@@ -71,7 +55,6 @@ export default function RecipeEdit() {
       setTitle(recipe.title);
       setServings(recipe.servings || '');
       setStatus(recipe.status);
-      setEntryKind(recipe.entry_kind);
       setIngredients(recipe.ingredients);
       setSteps(recipe.steps);
       setNutritionTags(recipe.nutrition_tags || []);
@@ -82,18 +65,6 @@ export default function RecipeEdit() {
   }, [recipe]);
 
   const blocker = useBlocker(isDirty);
-
-  const addTag = (tag: string) => {
-    if (!nutritionTags.includes(tag) && nutritionTags.length < 3) {
-      setNutritionTags([...nutritionTags, tag]);
-      setIsDirty(true);
-    }
-  };
-
-  const removeTag = (tag: string) => {
-    setNutritionTags(nutritionTags.filter(t => t !== tag));
-    setIsDirty(true);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,7 +78,6 @@ export default function RecipeEdit() {
         id,
         title: title.trim(),
         status,
-        entry_kind: entryKind,
         servings: servings || null,
         ingredients,
         steps,
@@ -136,14 +106,7 @@ export default function RecipeEdit() {
   };
 
   if (isLoading) {
-    return (
-      <MainLayout>
-        <div className="max-w-2xl mx-auto space-y-6">
-          <Skeleton className="h-10 w-48" />
-          <Skeleton className="h-[400px]" />
-        </div>
-      </MainLayout>
-    );
+    return <MainLayout><RecipeLoading editing /></MainLayout>;
   }
 
   if (isError && !recipe) {
@@ -153,9 +116,7 @@ export default function RecipeEdit() {
   if (!recipe) {
     return (
       <MainLayout>
-        <div className="text-center py-12">
-          <p className="text-muted-foreground">Recette introuvable</p>
-        </div>
+        <MissingPage kind="recipe" />
       </MainLayout>
     );
   }
@@ -163,18 +124,7 @@ export default function RecipeEdit() {
   return (
     <MainLayout>
       <div className="max-w-2xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <h1 className="text-2xl font-bold text-foreground">Modifier la recette</h1>
-          </div>
-          <Button type="submit" form="recipe-edit-form" loading={updateRecipe.isPending}>
-            {!updateRecipe.isPending && <Save className="mr-2 h-4 w-4" />}
-            {updateRecipe.isPending ? 'Enregistrement...' : 'Enregistrer'}
-          </Button>
-        </div>
+        <RecipeEditorHeader title="Modifier la recette" form="recipe-edit-form" saving={updateRecipe.isPending} />
 
         <form
           id="recipe-edit-form"
@@ -183,98 +133,15 @@ export default function RecipeEdit() {
         >
           <motion.div variants={fadeInUpVariants} transition={fadeInUpTransition(0)} initial={reduceMotion ? false : 'initial'} animate="animate">
             <CollapsibleSection title="Informations générales" defaultOpen>
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="title">Titre *</Label>
-                  <Input
-                    id="title"
-                    placeholder="Ex: Tarte aux pommes de mamie"
-                    value={title}
-                    onChange={(e) => { setTitle(e.target.value); setIsDirty(true); }}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="entry-kind">Type de fiche</Label>
-                  <Select value={entryKind ?? 'unclassified'} onValueChange={value => { setEntryKind(value === 'unclassified' ? null : value as RecipeEntryKind); setIsDirty(true); }}>
-                    <SelectTrigger id="entry-kind"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="unclassified">À classer</SelectItem>
-                      <SelectItem value="preparation">Préparation ou accompagnement</SelectItem>
-                      <SelectItem value="complete_dish">Plat complet</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="servings">Portions</Label>
-                    <Input
-                      id="servings"
-                      type="number"
-                      min="1"
-                      placeholder="4"
-                      value={servings}
-                      onChange={(e) => { setServings(e.target.value ? parseInt(e.target.value) : ''); setIsDirty(true); }}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="status">Statut</Label>
-                    <Select value={status} onValueChange={(v) => { setStatus(v as RecipeStatus); setIsDirty(true); }}>
-                      <SelectTrigger id="status">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="draft">Brouillon</SelectItem>
-                        <SelectItem value="tested">Testé</SelectItem>
-                        <SelectItem value="validated">Validé</SelectItem>
-                        <SelectItem value="archived">Archivé</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="season">Saison</Label>
-                  <Select value={season || "none"} onValueChange={(v) => { setSeason(v === "none" ? "" : v); setIsDirty(true); }}>
-                    <SelectTrigger id="season">
-                      <SelectValue placeholder="Sélectionner une saison" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Aucune</SelectItem>
-                      {SEASONS.map(s => (
-                        <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Tags nutritionnels (max 3)</Label>
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {nutritionTags.map(tag => (
-                      <Badge key={tag} variant="secondary" className="gap-1">
-                        {tag}
-                        <button type="button" onClick={() => removeTag(tag)} className="ml-1 hover:text-destructive">
-                          <X className="h-3 w-3" />
-                        </button>
-                      </Badge>
-                    ))}
-                  </div>
-                  {nutritionTags.length < 3 && (
-                    <Select onValueChange={addTag} value="">
-                      <SelectTrigger>
-                        <SelectValue placeholder="Ajouter un tag..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {AVAILABLE_TAGS.filter(t => !nutritionTags.includes(t)).map(tag => (
-                          <SelectItem key={tag} value={tag}>{tag}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                </div>
-              </div>
+              <RecipeFields
+                title={title} servings={servings}
+                status={status} season={season} tags={nutritionTags}
+                onTitle={value => { setTitle(value); setIsDirty(true); }}
+                onServings={value => { setServings(value); setIsDirty(true); }}
+                onStatus={value => { setStatus(value); setIsDirty(true); }}
+                onSeason={value => { setSeason(value); setIsDirty(true); }}
+                onTags={value => { setNutritionTags(value); setIsDirty(true); }}
+              />
             </CollapsibleSection>
           </motion.div>
 
@@ -291,16 +158,16 @@ export default function RecipeEdit() {
           </motion.div>
 
           <div className="flex flex-col sm:flex-row gap-3">
-            <Button type="submit" className="flex-1 min-w-0" loading={updateRecipe.isPending}>
+            <Button type="submit" className="min-h-11 min-w-0 sm:flex-1" loading={updateRecipe.isPending}>
               {!updateRecipe.isPending && <Save className="mr-2 h-4 w-4 shrink-0" />}
               <span className="truncate">{updateRecipe.isPending ? 'Enregistrement...' : 'Enregistrer'}</span>
             </Button>
 
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button type="button" variant="outline" className="text-destructive shrink-0">
+                <Button type="button" variant="outline" className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive">
                   <Trash2 className="h-4 w-4 sm:mr-2" />
-                  <span className="sm:inline hidden">Supprimer</span>
+                  Supprimer la recette
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>

@@ -12,10 +12,6 @@ const emptyProfile = (recipeId: string): EditableProfile => ({
   allergen_review_state: 'unknown', dietary_compatibilities: [], dietary_exclusions: [],
   dietary_review_state: 'unknown', active_minutes: null, make_ahead: false,
 });
-const roles = [
-  ['base', 'Base'], ['accompagnement', 'Accompagnement'], ['sauce', 'Sauce'],
-  ['garniture', 'Garniture'], ['entree', 'Entrée'], ['dessert', 'Dessert'],
-] as const;
 const parseList = (value: string) => value.split(',').map(item => item.trim()).filter(Boolean);
 
 export function PairingProfileEditor({ recipeId }: { recipeId: string }) {
@@ -42,9 +38,8 @@ export function PairingProfileEditor({ recipeId }: { recipeId: string }) {
     catch { toast('Impossible d’enregistrer le profil d’accord'); }
   };
   return <details className="rounded-2xl border border-border bg-card p-4">
-    <summary className="min-h-11 cursor-pointer font-solitreo text-xl">Décrire cette fiche pour les accords</summary>
+    <summary className="min-h-11 cursor-pointer font-solitreo text-xl">Affiner les suggestions</summary>
     <div className="space-y-4 pt-4">
-      <fieldset className="space-y-2"><legend className="text-sm font-semibold">Rôles culinaires</legend><div className="flex flex-wrap gap-3">{roles.map(([key, label]) => <label key={key} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={profile.roles.includes(key)} onChange={event => setProfile(current => ({ ...current, roles: event.target.checked ? [...current.roles, key] : current.roles.filter(role => role !== key) }))} />{label}</label>)}</div></fieldset>
       {([
         ['flavors', 'Saveurs dominantes', 'acidulé, épicé…'],
         ['textures', 'Textures', 'croquant, crémeux…'],
