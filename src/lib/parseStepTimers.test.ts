@@ -45,3 +45,8 @@ it('regroupe les heures et minutes sans proposer deux minuteurs', () => {
   expect(parseStepTimers('Cuisson 1,5 h puis 0 min.').durations).toEqual([90]);
   expect(parseStepTimers('Repos 24 h, 30 g de sel.').durations).toEqual([1440]);
 });
+
+it('associe les secondes aux minutes et préserve les quantités', () => {
+  expect(parseStepTimers('Mixer 1 min 30 s puis 20 sec à vitesse 4.').durations).toEqual([1.5, 20 / 60]);
+  expect(parseStepTimers('Mixer 10 secondes, ajouter 30 g puis 1 c. à s. de lait.').durations).toEqual([10 / 60]);
+});

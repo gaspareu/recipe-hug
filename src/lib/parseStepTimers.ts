@@ -1,6 +1,6 @@
 /**
  * Découpe le texte d'une étape de recette en segments en isolant les durées
- * exprimées en heures ou minutes (« 1 h 30 », « 30 minutes », « 3 mn »).
+ * exprimées en heures, minutes ou secondes (« 1 h 30 », « 30 minutes », « 3 mn »).
  *
  * Le découpage sert à deux usages :
  * - surligner visuellement les durées dans le texte de l'étape ;
@@ -20,7 +20,7 @@ export interface ParsedStep {
 
 // Ne pas absorber la quantité qui suit « 1 h, 30 g ». Sans unité de
 // minutes, on reconnaît le format compact ou espacé à deux chiffres.
-const DURATION_REGEX = /(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:(heures?|h)(?:\s*([0-5]?\d)\s*(?:min(?:ute)?s?|mn)\b|\s*([0-5]\d)\b(?!\s*(?:g|kg|ml|cl|l|°)))?\b|(?:min(?:ute)?s?|mn)\b)/gi;
+const DURATION_REGEX = /\b(\d+(?:[.,]\d+)?)\s*(?:(heures?|h)(?:\s*([0-5]?\d)\s*(?:min(?:ute)?s?|mn)\b|\s*([0-5]\d)\b(?!\s*(?:g|kg|ml|cl|l|°)))?\b|(min(?:ute)?s?|mn)(?:\s*([0-5]?\d)\s*s(?:ec(?:onde)?s?)?)?\b|s(?:ec(?:onde)?s?)?\b)/gi;
 
 export function parseStepTimers(text: string): ParsedStep {
   const segments: StepSegment[] = [];
@@ -36,7 +36,9 @@ export function parseStepTimers(text: string): ParsedStep {
     }
     segments.push({ text: match[0], isDuration: true });
     const value = Number(match[1].replace(',', '.'));
-    const minutes = match[2] ? value * 60 + Number(match[3] ?? match[4] ?? 0) : value;
+    const minutes = match[2] ? value * 60 + Number(match[3] ?? match[4] ?? 0)
+      : match[5] ? value + Number(match[6] ?? 0) / 60
+      : value / 60;
     if (Number.isFinite(minutes) && minutes > 0) durations.push(minutes);
     lastIndex = match.index + match[0].length;
   }

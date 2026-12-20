@@ -48,11 +48,11 @@ interface TimerChipProps {
 function TimerChip({ minutes, label, stepIndex, onStart }: TimerChipProps) {
   return (
     <button
-      onClick={() => onStart(label, minutes * 60, stepIndex)}
+      onClick={() => onStart(label, Math.round(minutes * 60), stepIndex)}
       className="inline-flex min-h-11 touch-manipulation cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-accent bg-accent/15 px-3 py-1.5 font-crimson text-sm font-bold text-secondary transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <Timer className="h-4 w-4" aria-hidden="true" />
-      <span>Minuteur {formatTimer(minutes * 60)}</span>
+      <span>Minuteur {formatTimer(Math.round(minutes * 60))}</span>
     </button>
   );
 }
