@@ -32,6 +32,21 @@ describe('parcours Cookidoo', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
   });
+  it('rouvre la copie envoyée depuis la carte sans nouvelle adaptation ni envoi automatique', async () => {
+    Object.assign(state, {
+      adaptation: ready, hasDestination: true,
+      job: { id: 'existing', adaptation_id: ready.id, status: 'success', warnings: [] },
+    });
+    render(<MemoryRouter><ExportToCookidooButton recipeId="r1" showTrigger={false} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /Disponible sur Cookidoo/ }));
+    expect(screen.getByRole('dialog', { name: 'Version envoyée' })).toBeVisible();
+    expect(screen.getByText(/Aucune nouvelle adaptation/)).toBeVisible();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour sur Cookidoo' }));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(prepare).not.toHaveBeenCalled();
+  });
   it('signale la fin d’un envoi suivi depuis la fiche', () => {
     Object.assign(state, { job: { id: 'ongoing', status: 'pending' } });
     const page = () => <MemoryRouter><ExportToCookidooButton recipeId="r1" showTrigger={false} /></MemoryRouter>;
