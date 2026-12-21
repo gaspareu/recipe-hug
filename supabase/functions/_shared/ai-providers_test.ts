@@ -46,12 +46,14 @@ Deno.test("callAIStreaming (gemini natif): la clé passe par l'en-tête x-goog-a
   assertEquals(capturedHeaders["x-goog-api-key"], "SECRET_GEMINI_KEY");
 });
 
-Deno.test("callAIStreaming (gemini natif, streaming): la requête demande le flux SSE (alt=sse)", async () => {
+Deno.test("callAIStreaming (gemini natif, streaming): Flash-Lite demande le flux SSE sans température", async () => {
   const originalFetch = globalThis.fetch;
   let capturedUrl = "";
+  let capturedGenerationConfig: unknown;
 
-  globalThis.fetch = ((input: string | URL | Request, _init?: RequestInit) => {
+  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
     capturedUrl = String(input);
+    capturedGenerationConfig = JSON.parse(String(init?.body)).generationConfig;
     return Promise.resolve(
       new Response(new Blob([""]).stream(), {
         status: 200,
@@ -60,7 +62,7 @@ Deno.test("callAIStreaming (gemini natif, streaming): la requête demande le flu
     );
   }) as typeof fetch;
 
-  const config: AIConfig = { provider: "gemini", model: "gemini-2.5-flash", apiKey: "K", endpoint: "" };
+  const config: AIConfig = { provider: "gemini", model: "gemini-3.5-flash-lite", apiKey: "K", endpoint: "" };
   try {
     await callAIStreaming(config, [{ role: "user", content: "salut" }], { stream: true });
   } finally {
@@ -68,6 +70,7 @@ Deno.test("callAIStreaming (gemini natif, streaming): la requête demande le flu
   }
 
   assert(capturedUrl.includes("streamGenerateContent"), `endpoint streaming attendu : ${capturedUrl}`);
+  assertEquals(capturedGenerationConfig, { maxOutputTokens: 8192 });
   assert(capturedUrl.includes("alt=sse"), `Le streaming doit demander le flux SSE : ${capturedUrl}`);
 });
 
@@ -410,4 +413,18 @@ Deno.test("GPT-6 Luna: conserve JSON et image sur les requêtes non streamées",
       { type: "image_url", image_url: { url: "https://example.test/recipe.jpg" } },
     ] },
   ]);
+});
+
+Deno.test("Gemini 3.5 Flash-Lite : retire les paramètres d’échantillonnage et conserve le format JSON", () => {
+  const config: AIConfig = { provider: "gemini", model: "gemini-3.5-flash-lite", apiKey: "fake-key", endpoint: "" };
+  const { body } = buildSimpleRequest(config, "Système", "Recette", {
+    temperature: 0.7,
+    top_p: 0.9,
+    top_k: 40,
+    response_format: { type: "json_object" },
+  });
+  assertEquals(body.temperature, undefined);
+  assertEquals(body.top_p, undefined);
+  assertEquals(body.top_k, undefined);
+  assertEquals(body.response_format, { type: "json_object" });
 });
