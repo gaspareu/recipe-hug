@@ -10,6 +10,7 @@ import {
   CAPABILITY_MODELS,
   Capability,
 } from "./ai-types.ts";
+import { resolveSavedModel } from "./ai-model-replacements.ts";
 import { decryptProviderKeys } from "./decrypt-keys.ts";
 
 /** Get the API key for a specific provider from user settings */
@@ -88,7 +89,8 @@ export async function resolveAIConfig(
 ): Promise<AIConfig> {
   const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
   const defaultProvider = options.defaultProvider ?? "anthropic";
-  const defaultModel = options.defaultModel ?? DEFAULT_MODELS[defaultProvider] ?? DEFAULT_MODELS.anthropic;
+  const defaultModel = resolveSavedModel(defaultProvider, options.defaultModel ?? null)
+    ?? DEFAULT_MODELS[defaultProvider] ?? DEFAULT_MODELS.anthropic;
 
   const serverKeyByProvider: Record<string, string> = {
     anthropic: ANTHROPIC_API_KEY ?? "",
@@ -131,11 +133,14 @@ export async function resolveAIConfig(
   if (agentConfig?.provider && agentConfig?.model) {
     console.log(`[AI Config] Found agent config: ${agentConfig.provider}/${agentConfig.model}`);
 
+    const model = resolveSavedModel(agentConfig.provider, agentConfig.model);
+    if (!model) return defaultConfig;
+
     if (agentConfig.provider === "anthropic") {
-      return { provider: "anthropic", model: agentConfig.model, apiKey: ANTHROPIC_API_KEY || "", endpoint: PROVIDER_ENDPOINTS.anthropic };
+      return { provider: "anthropic", model, apiKey: ANTHROPIC_API_KEY || "", endpoint: PROVIDER_ENDPOINTS.anthropic };
     }
 
-    if (!validateCapabilities(agentConfig.model, options.requiredCapabilities)) {
+    if (!validateCapabilities(model, options.requiredCapabilities)) {
       return defaultConfig;
     }
 
@@ -147,32 +152,23 @@ export async function resolveAIConfig(
 
     return {
       provider: agentConfig.provider,
-      model: agentConfig.model,
+      model,
       apiKey,
       endpoint: PROVIDER_ENDPOINTS[agentConfig.provider] || PROVIDER_ENDPOINTS.anthropic,
     };
   }
 
   // 2. Fall back to global user settings
-  if (settings.provider === "anthropic" && settings.preferred_model &&
-      validateCapabilities(settings.preferred_model, options.requiredCapabilities)) {
-    return {
-      provider: "anthropic",
-      model: settings.preferred_model,
-      apiKey: ANTHROPIC_API_KEY || "",
-      endpoint: PROVIDER_ENDPOINTS.anthropic,
-    };
-  }
-
-  if (settings.provider && settings.provider !== "anthropic" && settings.preferred_model) {
-    const globalApiKey = getApiKeyForProvider(settings, settings.provider);
-
-    if (globalApiKey && validateCapabilities(settings.preferred_model!, options.requiredCapabilities)) {
-      console.log(`[AI Config] Using global: ${settings.provider}/${settings.preferred_model}`);
+  const globalModel = resolveSavedModel(settings.provider, settings.preferred_model);
+  if (globalModel && validateCapabilities(globalModel, options.requiredCapabilities)) {
+    const apiKey = settings.provider === "anthropic"
+      ? ANTHROPIC_API_KEY || ""
+      : getApiKeyForProvider(settings, settings.provider);
+    if (settings.provider === "anthropic" || apiKey) {
       return {
         provider: settings.provider,
-        model: settings.preferred_model!,
-        apiKey: globalApiKey,
+        model: globalModel,
+        apiKey: apiKey || "",
         endpoint: PROVIDER_ENDPOINTS[settings.provider] || PROVIDER_ENDPOINTS.anthropic,
       };
     }

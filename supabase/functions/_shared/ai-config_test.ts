@@ -190,7 +190,7 @@ Deno.test("resolveAIConfig: agent config OpenAI + clé user + capability OK → 
       requiredCapabilities: ["tools"],
     });
     assertEquals(config.provider, "openai");
-    assertEquals(config.model, "gpt-4o");
+    assertEquals(config.model, "gpt-6-luna");
     assertEquals(config.apiKey, "sk-user-openai");
     assertEquals(config.endpoint, "https://api.openai.com/v1/chat/completions");
   });
@@ -207,7 +207,7 @@ Deno.test("resolveAIConfig: agent config OpenAI SANS clé → repli sur défaut"
 
 Deno.test("resolveAIConfig: agent config avec modèle sans la capability requise → repli défaut", async () => {
   await withEnv(async () => {
-    // gpt-4o ne supporte pas image_generation → repli avant même la clé
+    // Luna, remplaçant de GPT-4o, ne supporte pas image_generation → repli avant même la clé
     const row = {
       provider: "anthropic",
       provider_api_keys: { openai: "sk-user-openai" },
@@ -230,7 +230,7 @@ Deno.test("resolveAIConfig: settings globaux OpenAI + clé + capability → util
     };
     const config = await resolveAIConfig(fakeSupabase(row), "u1", { agentType: "home" });
     assertEquals(config.provider, "openai");
-    assertEquals(config.model, "gpt-4o");
+    assertEquals(config.model, "gpt-6-luna");
     assertEquals(config.apiKey, "sk-global");
   });
 });
@@ -241,5 +241,51 @@ Deno.test("resolveAIConfig: settings globaux OpenAI SANS clé → repli défaut"
     const config = await resolveAIConfig(fakeSupabase(row), "u1", { agentType: "home" });
     assertEquals(config.provider, "anthropic");
     assertEquals(config.apiKey, "srv-anthropic");
+  });
+});
+
+Deno.test("resolveAIConfig: anciens modèles → remplaçants du même fournisseur", async () => {
+  await withEnv(async () => {
+    for (const [provider, oldModel, model, agentType, capability] of [
+      ["openai", "gpt-4o-mini", "gpt-6-luna", "parse_image", "vision"],
+      ["openai", "o3-mini", "gpt-6-luna", "chat", "tools"],
+      ["openai", "dall-e-3", "gpt-image-2.5-flare", "generate_image", "image_generation"],
+      ["gemini", "gemini-2.0-flash", "gemini-3.5-flash-lite", "chat", "tools"],
+    ] as const) {
+      const row = {
+        provider: "anthropic",
+        provider_api_keys: { [provider]: "user-key" },
+        agent_configs: { [agentType]: { provider, model: oldModel } },
+      };
+      const config = await resolveAIConfig(fakeSupabase(row), "u1", {
+        agentType,
+        requiredCapabilities: [capability],
+      });
+      assertEquals(config.provider, provider);
+      assertEquals(config.model, model);
+      assertEquals(config.apiKey, "user-key");
+      assertEquals(row.agent_configs[agentType].model, oldModel);
+    }
+  });
+});
+
+Deno.test("resolveAIConfig: OpenAI par défaut ne dépend plus de GPT-4o", async () => {
+  await withEnv(async () => {
+    const config = await resolveAIConfig(fakeSupabase(null), "u1", {
+      agentType: "chat",
+      defaultProvider: "openai",
+    });
+    assertEquals(config.model, "gpt-6-luna");
+  });
+});
+
+Deno.test("resolveAIConfig: un ancien identifiant associé au mauvais fournisseur ne lui est jamais transmis", async () => {
+  await withEnv(async () => {
+    const config = await resolveAIConfig(fakeSupabase({
+      provider: "anthropic",
+      agent_configs: { chat: { provider: "anthropic", model: "gpt-4o" } },
+    }), "u1", { agentType: "chat" });
+    assertEquals(config.provider, "anthropic");
+    assertEquals(config.model, "claude-sonnet-5-5");
   });
 });

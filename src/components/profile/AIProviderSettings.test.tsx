@@ -5,6 +5,7 @@ import type { AISettings, MaskedKeyInfo, AIProvider } from '@/hooks/useAISetting
 // État contrôlé injecté dans le hook mocké.
 interface MockState {
   settings: AISettings | null;
+  hasUpdatedModels: boolean;
   maskedKeys: Record<string, MaskedKeyInfo>;
   hasApiKeyForProvider: (p: AIProvider) => boolean;
   updateMutateAsync: ReturnType<typeof vi.fn>;
@@ -13,6 +14,7 @@ interface MockState {
 
 const mockState: MockState = {
   settings: null,
+  hasUpdatedModels: false,
   maskedKeys: {},
   hasApiKeyForProvider: () => false,
   updateMutateAsync: vi.fn().mockResolvedValue(undefined),
@@ -25,6 +27,7 @@ vi.mock('@/hooks/useAISettings', async (importActual) => {
     ...actual,
     useAISettings: () => ({
       settings: mockState.settings,
+      hasUpdatedModels: mockState.hasUpdatedModels,
       isLoading: false,
       error: null,
       updateSettings: { mutateAsync: mockState.updateMutateAsync, isPending: false },
@@ -67,6 +70,7 @@ function makeSettings(overrides: Partial<AISettings> = {}): AISettings {
 beforeEach(() => {
   vi.clearAllMocks();
   mockState.settings = null;
+  mockState.hasUpdatedModels = false;
   mockState.maskedKeys = {};
   mockState.hasApiKeyForProvider = () => false;
   mockState.updateMutateAsync = vi.fn().mockResolvedValue(undefined);
@@ -74,6 +78,19 @@ beforeEach(() => {
 });
 
 describe('AIProviderSettings', () => {
+  it("affiche le remplacement d'un ancien modèle sans enregistrer le formulaire", async () => {
+    mockState.settings = makeSettings({ provider: 'openai', preferred_model: 'gpt-6-luna' });
+    mockState.hasUpdatedModels = true;
+    mockState.hasApiKeyForProvider = () => true;
+
+    render(<AIProviderSettings />);
+
+    expect(await screen.findByText('GPT-6 Luna')).toBeInTheDocument();
+    expect(screen.getByText(/remplaçants chez le même fournisseur/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Enregistrer la configuration/ })).toBeDisabled();
+    expect(mockState.updateMutateAsync).not.toHaveBeenCalled();
+  });
+
   it("n'affiche pas l'avertissement 'ajoutez une clé' quand le fournisseur a déjà une clé (maskedKeys)", async () => {
     // Regression #6 : la présence de clé était lue depuis settings.provider_api_keys
     // (toujours vide) au lieu de maskedKeys/hasApiKeyForProvider -> avertissement
