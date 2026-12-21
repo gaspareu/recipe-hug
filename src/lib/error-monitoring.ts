@@ -50,6 +50,24 @@ export function redactSentryEvent(event: Parameters<NonNullable<Parameters<typeo
   return event;
 }
 
+function controllerStatus(): string {
+  try {
+    return String(!!navigator.serviceWorker?.controller);
+  } catch {
+    return 'unknown';
+  }
+}
+
+// L’en-tête de la pile Chromium peut contenir le message d’erreur.
+// Sous Safari, la première ligne peut déjà être une fonction suivie de @.
+function appFrame(error: unknown): string | undefined {
+  if (!(error instanceof Error) || typeof error.stack !== 'string') return;
+  for (const line of error.stack.split('\n')) {
+    const source = line.match(/^(?:\s*at (?:[^()]*\()?|[\w$.]*@)(https?:\/\/[^/\s]+)\/assets\/([\w-]+\.js:\d+:\d+)\)?$/);
+    if (source && source[1] === window.location.origin) return source[2];
+  }
+}
+
 /** Envoie uniquement une erreur normalisée de route, jamais l'erreur brute. */
 export function reportRouteError(error: unknown, pathname: string, isChunkLoadError: boolean, recovery?: 'reload' | 'manual'): void {
   if (!initialized) return;
@@ -61,7 +79,7 @@ export function reportRouteError(error: unknown, pathname: string, isChunkLoadEr
   safeError.name = errorType;
 
   // Conserver uniquement l’emplacement compilé, sans URL, paramètres ni message.
-  const frame = error instanceof Error ? error.stack?.match(/\/assets\/([\w-]+\.js:\d+:\d+)/)?.[1] : undefined;
+  const frame = appFrame(error);
   Sentry.captureException(safeError, {
     tags: {
       source: 'route-error',
@@ -70,7 +88,7 @@ export function reportRouteError(error: unknown, pathname: string, isChunkLoadEr
       ...(recovery && { recovery }),
       ...(frame && { app_frame: frame }),
       online: String(navigator.onLine),
-      controlled: String(!!navigator.serviceWorker?.controller),
+      controlled: controllerStatus(),
     },
   });
 }

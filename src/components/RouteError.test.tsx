@@ -48,11 +48,13 @@ describe('RouteError', () => {
     await expect(loadPage(() => Promise.reject(error))).rejects.toBe(error);
     renderWithRouteError(error);
     expect(await screen.findByRole('button', { name: 'Actualiser' })).toBeEnabled();
+    expect(screen.getByText('Impossible de charger la page')).toBeInTheDocument();
+    expect(screen.getByText(/Vérifiez votre connexion/)).toBeInTheDocument();
   });
 
-  it('affiche un message « nouvelle version » sur ChunkLoadError', async () => {
+  it('affiche une aide de chargement sur ChunkLoadError', async () => {
     renderWithRouteError(new Error('Failed to fetch dynamically imported module: /assets/Home-abc.js'));
-    expect(await screen.findByText('Nouvelle version disponible')).toBeInTheDocument();
+    expect(await screen.findByText('Impossible de charger la page')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Actualiser/i })).toBeInTheDocument();
   });
 });

@@ -34,6 +34,14 @@ describe('changement de version entre deux pages', () => {
     expect(isChunkLoadError(new TypeError('Cannot read properties of undefined'))).toBe(false);
   });
 
+  it('ne lance pas de vérification réseau hors ligne', async () => {
+    const request = setup();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await recoverPage(reload);
+    expect(request).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('ne recharge qu’une fois même si la version change à nouveau', async () => {
     const fetchIndex = setup();
     await recoverPage(reload);

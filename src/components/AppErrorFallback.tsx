@@ -16,10 +16,10 @@ export function AppErrorFallback({ updateAvailable = false, onHome = () => windo
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted">
           <Icon className="h-6 w-6 text-primary" aria-hidden="true" />
         </div>
-        <h1 className="text-balance text-3xl leading-tight">{updateAvailable ? 'Nouvelle version disponible' : 'Une erreur est survenue'}</h1>
+        <h1 className="text-balance text-3xl leading-tight">{updateAvailable ? 'Impossible de charger la page' : 'Une erreur est survenue'}</h1>
         <p className="mt-2 text-pretty text-sm leading-relaxed text-muted-foreground">
           {updateAvailable
-            ? 'Actualisez la page pour ouvrir la dernière version de Grimoire.'
+            ? 'Vérifiez votre connexion, puis actualisez la page. Si le problème persiste, enregistrez votre travail, fermez toutes les fenêtres de Grimoire et rouvrez l’application.'
             : 'Actualisez la page pour réessayer ou revenez à l’accueil.'}
         </p>
         <div className="mt-6 grid gap-2 sm:grid-cols-2">

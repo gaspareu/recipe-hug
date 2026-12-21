@@ -21,5 +21,5 @@ export async function loadPage<T>(load: () => Promise<T>): Promise<T> {
 export function isChunkLoadError(error: unknown): boolean {
   if (isPageImportError(error)) return true;
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-  return /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|chunkloaderror|unable to preload css for|expected a javascript.*module script/i.test(message);
+  return /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|chunkloaderror|unable to preload css for|expected a javascript.*module script|is not a valid javascript mime type/i.test(message);
 }

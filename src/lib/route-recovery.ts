@@ -8,6 +8,7 @@ export async function recoverPage(reload: () => void, signal?: AbortSignal): Pro
     ?.getAttribute('src');
   if (!current || !navigator.onLine || document.hidden || signal?.aborted) return false;
 
+  const originalUrl = window.location.href;
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 3500);
   const cancel = () => controller.abort();
@@ -20,6 +21,7 @@ export async function recoverPage(reload: () => void, signal?: AbortSignal): Pro
     const html = await response.text();
     const next = html.match(/<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["'](\/assets\/index-[\w-]+\.js)["']/i)?.[1];
     if (!next || next === current || controller.signal.aborted || document.hidden || !navigator.onLine) return false;
+    if (window.location.href !== originalUrl) return false;
 
     // Un seul essai par onglet, même si deux déploiements se succèdent.
     const now = Date.now();
