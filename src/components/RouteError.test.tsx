@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { AppErrorFallback } from './AppErrorFallback';
 import { RouteError } from './RouteError';
-import { isChunkLoadError } from '@/lib/chunk-error';
+import { isChunkLoadError, loadPage } from '@/lib/chunk-error';
 
 function renderWithRouteError(error: unknown) {
   const router = createMemoryRouter(
@@ -43,9 +43,18 @@ describe('RouteError', () => {
     expect(screen.getByRole('button', { name: /Accueil/i })).toBeInTheDocument();
   });
 
-  it('affiche un message « nouvelle version » sur ChunkLoadError', async () => {
+  it('conserve une issue manuelle si aucun nouveau document n’est disponible', async () => {
+    const error = new TypeError('Load failed');
+    await expect(loadPage(() => Promise.reject(error))).rejects.toBe(error);
+    renderWithRouteError(error);
+    expect(await screen.findByRole('button', { name: 'Actualiser' })).toBeEnabled();
+    expect(screen.getByText('Impossible de charger la page')).toBeInTheDocument();
+    expect(screen.getByText(/Vérifiez votre connexion/)).toBeInTheDocument();
+  });
+
+  it('affiche une aide de chargement sur ChunkLoadError', async () => {
     renderWithRouteError(new Error('Failed to fetch dynamically imported module: /assets/Home-abc.js'));
-    expect(await screen.findByText('Nouvelle version disponible')).toBeInTheDocument();
+    expect(await screen.findByText('Impossible de charger la page')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Actualiser/i })).toBeInTheDocument();
   });
 });

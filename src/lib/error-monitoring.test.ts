@@ -47,6 +47,33 @@ describe('error-monitoring', () => {
     expect(event.transaction).toBeUndefined();
   });
 
+  it('identifie le module de la page sans envoyer son URL ni les données privées', async () => {
+    const { reportRouteError, setErrorMonitoringInitialized } = await import('./error-monitoring');
+    setErrorMonitoringInitialized(true);
+    const error = new Error('données privées');
+    error.stack = [
+      'Error: /assets/private.js:1:2',
+      'at render (https://example.test/assets/private.js:1:2)',
+      `render@${window.location.origin}/assets/Dashboard-abc.js:3:42`,
+    ].join('\n');
+    reportRouteError(error, '/compositions/privé', true, 'manual');
+    const capture = sentry.captureException.mock.calls[0];
+    expect(capture[1].tags).toMatchObject({ app_frame: 'Dashboard-abc.js:3:42', route: '/compositions/:id', recovery: 'manual' });
+    expect(JSON.stringify(capture)).not.toMatch(/privé|example.test/);
+  });
+
+  it('supporte un navigateur qui refuse l’accès au service worker', async () => {
+    const { reportRouteError, setErrorMonitoringInitialized } = await import('./error-monitoring');
+    setErrorMonitoringInitialized(true);
+    try {
+      vi.stubGlobal('navigator', { onLine: true, get serviceWorker() { throw new Error('Bloqué'); } });
+      reportRouteError(new Error('Load failed'), '/dashboard', true, 'reload');
+      expect(sentry.captureException.mock.calls[0][1].tags.controlled).toBe('unknown');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('normalise la route et le message avant de capturer une erreur de route', async () => {
     const { reportRouteError, setErrorMonitoringInitialized } = await import('./error-monitoring');
     setErrorMonitoringInitialized(true);
@@ -54,7 +81,7 @@ describe('error-monitoring', () => {
 
     expect(sentry.captureException).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'TypeError', message: 'Rendu de route échoué' }),
-      { tags: { source: 'route-error', route: '/recipes/:id', chunk_load: 'false' } },
+      { tags: { source: 'route-error', route: '/recipes/:id', chunk_load: 'false', online: 'true', controlled: 'false' } },
     );
   });
 });

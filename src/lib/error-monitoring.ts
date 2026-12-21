@@ -12,6 +12,8 @@ export function setErrorMonitoringInitialized(value: boolean): void {
  * erreur : l'observabilité ne doit pas devenir une source de données métier.
  */
 export function safeRouteName(pathname: string): string {
+  if (/^\/compositions\/[^/]+\/edit$/.test(pathname)) return '/compositions/:id/edit';
+  if (/^\/compositions\/[^/]+$/.test(pathname)) return '/compositions/:id';
   if (/^\/recipes\/[^/]+\/edit$/.test(pathname)) return '/recipes/:id/edit';
   if (/^\/recipes\/[^/]+$/.test(pathname)) return '/recipes/:id';
 
@@ -48,8 +50,26 @@ export function redactSentryEvent(event: Parameters<NonNullable<Parameters<typeo
   return event;
 }
 
+function controllerStatus(): string {
+  try {
+    return String(!!navigator.serviceWorker?.controller);
+  } catch {
+    return 'unknown';
+  }
+}
+
+// L’en-tête de la pile Chromium peut contenir le message d’erreur.
+// Sous Safari, la première ligne peut déjà être une fonction suivie de @.
+function appFrame(error: unknown): string | undefined {
+  if (!(error instanceof Error) || typeof error.stack !== 'string') return;
+  for (const line of error.stack.split('\n')) {
+    const source = line.match(/^(?:\s*at (?:[^()]*\()?|[\w$.]*@)(https?:\/\/[^/\s]+)\/assets\/([\w-]+\.js:\d+:\d+)\)?$/);
+    if (source && source[1] === window.location.origin) return source[2];
+  }
+}
+
 /** Envoie uniquement une erreur normalisée de route, jamais l'erreur brute. */
-export function reportRouteError(error: unknown, pathname: string, isChunkLoadError: boolean): void {
+export function reportRouteError(error: unknown, pathname: string, isChunkLoadError: boolean, recovery?: 'reload' | 'manual'): void {
   if (!initialized) return;
 
   const errorType = error instanceof Error && /^[A-Za-z][A-Za-z0-9_]*Error$/.test(error.name)
@@ -58,11 +78,17 @@ export function reportRouteError(error: unknown, pathname: string, isChunkLoadEr
   const safeError = new Error(isChunkLoadError ? 'Chargement de module échoué' : 'Rendu de route échoué');
   safeError.name = errorType;
 
+  // Conserver uniquement l’emplacement compilé, sans URL, paramètres ni message.
+  const frame = appFrame(error);
   Sentry.captureException(safeError, {
     tags: {
       source: 'route-error',
       route: safeRouteName(pathname),
       chunk_load: String(isChunkLoadError),
+      ...(recovery && { recovery }),
+      ...(frame && { app_frame: frame }),
+      online: String(navigator.onLine),
+      controlled: controllerStatus(),
     },
   });
 }
