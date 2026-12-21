@@ -88,25 +88,25 @@ Deno.test("deleteRecipe: abandon après maxAttempts", async () => {
   assertEquals(ctx.calls(), FAST_RETRY.maxAttempts);
 });
 
-Deno.test("fillRecipe: 3 PATCH, le 1er rejoué sur 5xx", async () => {
-  const payload = {
-    name: "T",
-    image: null,
-    isImageOwnedByUser: false,
-    tools: ["TM7"],
-    yield: { value: 4, unitText: "portion" },
-    prepTime: 0,
-    cookTime: 0,
-    totalTime: 0,
-    ingredients: [{ type: "INGREDIENT", text: "200 g de farine" }],
-    instructions: [{ type: "STEP", text: "Mélanger.", annotations: [] }],
-    hints: "",
-    workStatus: "PRIVATE",
-    recipeMetadata: { requiresAnnotationsCheck: false },
-  } as CookidooRecipePayload;
+const metadataPayload = {
+  name: "T",
+  image: null,
+  isImageOwnedByUser: false,
+  tools: ["TM7"],
+  yield: { value: 4, unitText: "portion" },
+  prepTime: 0,
+  cookTime: 0,
+  totalTime: 0,
+  ingredients: [{ type: "INGREDIENT", text: "200 g de farine" }],
+  instructions: [{ type: "STEP", text: "Mélanger.", annotations: [] }],
+  hints: "",
+  workStatus: "PRIVATE",
+  recipeMetadata: { requiresAnnotationsCheck: false },
+} as CookidooRecipePayload;
 
+Deno.test("fillRecipe: 3 PATCH, le 1er rejoué sur 5xx", async () => {
   const ctx = testCtx((call) => (call === 1 ? new Response("err", { status: 502 }) : okJson({})));
-  await fillRecipe(ctx, "r1", payload);
+  await fillRecipe(ctx, "r1", metadataPayload);
   // 1 échec + 1 rejeu réussi, puis 2 PATCH restants = 4 appels
   assertEquals(ctx.calls(), 4);
 });
@@ -193,5 +193,30 @@ Deno.test("échec de remplissage : diagnostic HTTP limité à la phase et au sta
     );
     assertEquals(error.diagnostic, stage + ":422");
     assertEquals(ctx.calls(), index + 1);
+  }
+});
+
+Deno.test("métadonnées 400 : isole le champ refusé sur la même recette", async () => {
+  const keys: string[] = [];
+  const ctx = testCtx(() => okJson({}));
+  ctx.fetchImpl = async (url, init) => {
+    assertEquals(init?.method, "PATCH");
+    assertEquals(String(url).endsWith("/r1"), true);
+    const fields = JSON.parse(String(init?.body));
+    keys.push(Object.keys(fields).join(","));
+    return "recipeMetadata" in fields ? new Response("", { status: 400 }) : okJson({});
+  };
+  const warnings = await fillRecipe(ctx, "r1", metadataPayload);
+  assertEquals(warnings, ["review_not_updated"]);
+  assertEquals(keys.slice(0, 2), ["ingredients", "instructions"]);
+  assertEquals(keys.slice(3), ["workStatus", "tools", "yield", "prepTime,cookTime,totalTime", "hints", "recipeMetadata"]);
+});
+
+Deno.test("métadonnées : aucune reprise sur les ingrédients ou un refus de confidentialité", async () => {
+  for (const failedCall of [1, 2, 4]) {
+    const ctx = testCtx(call => call === 3 || call === failedCall
+      ? new Response("", { status: 400 }) : okJson({}));
+    await assertRejects(() => fillRecipe(ctx, "r1", metadataPayload), CookidooHttpError);
+    assertEquals(ctx.calls(), failedCall);
   }
 });
