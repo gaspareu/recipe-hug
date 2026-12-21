@@ -181,6 +181,7 @@ Deno.test("échec du remplissage après création : supprime la recette et relai
           ctx,
           payload: payload(),
           existingId: null,
+          onRollback: async (id) => { ops.calls.push("unlink:" + id); },
           supabaseHost: "db.example.com",
         },
         ops,
@@ -190,7 +191,7 @@ Deno.test("échec du remplissage après création : supprime la recette et relai
     "HTTP 500",
   );
 
-  assertEquals(ops.calls.includes("delete:new-id"), true);
+  assertEquals(ops.calls.slice(-2), ["delete:new-id", "unlink:new-id"]);
 });
 
 Deno.test("remplissage ET suppression en échec : PartialCreateError portant l'identifiant", async () => {
@@ -208,6 +209,7 @@ Deno.test("remplissage ET suppression en échec : PartialCreateError portant l'i
           ctx,
           payload: payload(),
           existingId: null,
+          onRollback: async (id) => { ops.calls.push("unlink:" + id); },
           supabaseHost: "db.example.com",
         },
         ops,
@@ -216,6 +218,7 @@ Deno.test("remplissage ET suppression en échec : PartialCreateError portant l'i
     PartialCreateError,
   );
 
+  assertEquals(ops.calls.includes("unlink:new-id"), false);
   assertEquals(err.cookidooRecipeId, "new-id");
 });
 
@@ -370,6 +373,7 @@ Deno.test("modification distante détectée : aucune écriture avant confirmatio
     Error,
     "remote_changed",
   );
+  assertEquals(ops.calls, ["get:old-id"]);
   assertEquals(
     ops.calls.some((c) =>
       c.startsWith("fill:") || c.startsWith("rename:") ||
@@ -420,4 +424,23 @@ Deno.test("création avec réponse incertaine : jamais annoncée comme absence d
     "creation_unknown",
   );
   assertEquals(ops.calls.some((c) => c.startsWith("fill:")), false);
+});
+
+Deno.test("410 après suppression : une seule recréation après confirmation", async () => {
+  const ops = fakeOps({
+    getRecipe: (_ctx, id) => id === "old-id"
+      ? Promise.reject(new CookidooHttpError(410, "Gone"))
+      : Promise.resolve(payload()),
+  });
+  const input = {
+    ctx, payload: payload(), existingId: "old-id", supabaseHost: "db.example.com",
+  };
+  await assertRejects(
+    () => runExport({ ...input, allowRecreate: false }, ops, noSleep),
+    Error, "destination_missing",
+  );
+  assertEquals(ops.calls, []);
+  const out = await runExport({ ...input, allowRecreate: true }, ops, noSleep);
+  assertEquals(out.cookidoo_recipe_id, "new-id");
+  assertEquals(ops.calls.filter((call) => call.startsWith("create:")), ["create:Tarte"]);
 });
