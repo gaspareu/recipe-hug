@@ -36,7 +36,7 @@ export interface CookidooOps {
     ctx: ClientCtx,
     id: string,
     payload: CookidooRecipePayload,
-  ): Promise<void>;
+  ): Promise<void | string[]>;
   renameRecipe(ctx: ClientCtx, id: string, name: string): Promise<unknown>;
   deleteRecipe(ctx: ClientCtx, id: string): Promise<unknown>;
   uploadRecipeImage(
@@ -125,6 +125,10 @@ export async function runExport(
     await input.beforeUpdate(existing.remote);
   }
 
+  const fill = async (id: string) => {
+    const issues = await ops.fillRecipe(ctx, id, payload);
+    if (issues) warnings.push(...issues);
+  };
   let id: string;
   if (existingId) {
     id = existingId;
@@ -139,7 +143,7 @@ export async function runExport(
       console.error("[run-export] rename", renameErr);
       warnings.push("title_not_updated");
     }
-    await ops.fillRecipe(ctx, id, payload);
+    await fill(id);
   } else {
     try {
       id = await ops.createRecipe(ctx, payload.name);
@@ -152,7 +156,7 @@ export async function runExport(
     try {
       await input.onDestination?.(id);
       await sleep(5000); // L’identifiant est enregistré avant cette attente.
-      await ops.fillRecipe(ctx, id, payload);
+      await fill(id);
     } catch (fillErr) {
       // Rollback best-effort : ne pas laisser une recette vide sur Cookidoo.
       try {

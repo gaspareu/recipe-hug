@@ -163,22 +163,45 @@ export async function fillRecipe(
   ctx: ClientCtx,
   id: string,
   payload: CookidooRecipePayload,
-): Promise<void> {
+): Promise<string[]> {
   const doSleep = ctx.sleepImpl ?? sleep;
   await patchFields(ctx, id, { ingredients: payload.ingredients }, "ingredients");
   await doSleep(2000);
   await patchFields(ctx, id, { instructions: payload.instructions }, "instructions");
   await doSleep(2000);
-  await patchFields(ctx, id, {
-    tools: payload.tools,
-    yield: payload.yield,
-    prepTime: payload.prepTime,
-    cookTime: payload.cookTime,
-    totalTime: payload.totalTime,
-    hints: payload.hints,
-    workStatus: payload.workStatus,
-    recipeMetadata: payload.recipeMetadata,
-  }, "metadata");
+  const { tools, prepTime, cookTime, totalTime, hints, workStatus, recipeMetadata } = payload;
+  const times = { prepTime, cookTime, totalTime };
+  try {
+    await patchFields(ctx, id, {
+      tools, yield: payload.yield, ...times, hints, workStatus, recipeMetadata,
+    }, "metadata");
+    return [];
+  } catch (error) {
+    if (!(error instanceof CookidooHttpError && error.status === 400)) throw error;
+  }
+
+  // Un refus du lot ne doit pas faire perdre les ingrédients et étapes déjà écrits.
+  // La confidentialité reste obligatoire. Ne jamais rejouer la création.
+  await doSleep(2000);
+  await patchFields(ctx, id, { workStatus }, "privacy");
+  const warnings: string[] = [];
+  const groups = [
+    ["tools", { tools }],
+    ["yield", { yield: payload.yield }],
+    ["times", times],
+    ["hints", { hints }],
+    ["review", { recipeMetadata }],
+  ] as const;
+  for (const [stage, fields] of groups) {
+    await doSleep(2000);
+    try {
+      await patchFields(ctx, id, fields, stage);
+    } catch (error) {
+      if (!(error instanceof CookidooHttpError && error.status === 400)) throw error;
+      warnings.push(stage + "_not_updated");
+    }
+  }
+  return warnings;
 }
 
 /** Met à jour le nom d'une recette existante (ré-export « update-in-place »). */
