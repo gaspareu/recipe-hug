@@ -525,6 +525,8 @@ serve(async (req) => {
         const { error } = await admin.from("cookidoo_exports").update({
           status: "success",
           phase: "done",
+          error_code: null,
+          error_message: null,
           warnings: unguided.length ? ["steps_not_guided"] : [],
           unguided_steps: unguided,
           cookidoo_url: recipeWebUrl(ctx, job.cookidoo_recipe_id),
@@ -617,6 +619,18 @@ serve(async (req) => {
                 throw new Error("destination_save_failed");
               }
             },
+            onRollback: async (id) => {
+              destination = null;
+              const { error } = await admin.from("recipes").update({
+                cookidoo_recipe_id: null,
+                cookidoo_remote_fingerprint: null,
+                cookidoo_exported_at: null,
+              }).eq("id", recipeId).eq("user_id", user.id)
+                .eq("cookidoo_recipe_id", id);
+              if (error) {
+                await captureEdgeException("export-recipe-cookidoo", "unlink_failed");
+              }
+            },
             onVerifying: async () => {
               const { error } = await admin.from("cookidoo_exports").update({
                 phase: "verifying",
@@ -646,6 +660,8 @@ serve(async (req) => {
         const { error } = await admin.from("cookidoo_exports").update({
           status: "success",
           phase: "done",
+          error_code: null,
+          error_message: null,
           cookidoo_recipe_id: outcome.cookidoo_recipe_id,
           cookidoo_url: outcome.url,
           updated: outcome.updated,
@@ -657,6 +673,10 @@ serve(async (req) => {
         if (error) throw new Error("journal_failed");
       } catch (error) {
         const code = errorCode(error);
+        const cause = error instanceof Error &&
+            (error instanceof PartialCreateError || code === "creation_unknown")
+          ? error.cause
+          : error;
         // Après une écriture distante possible, ne pas promettre qu'il n'y a eu aucun envoi.
         const unknown = code === "creation_unknown" ||
           (destination !== null && code !== "partial_created");
@@ -665,9 +685,11 @@ serve(async (req) => {
           .update({
             status: unknown ? "unknown" : "failed",
             error_code: code,
+            error_message: cause instanceof CookidooHttpError ? cause.diagnostic : null,
             cookidoo_recipe_id: error instanceof PartialCreateError
               ? error.cookidooRecipeId
               : destination,
+            ...(destination === null ? { cookidoo_url: null } : {}),
             duration_ms: Date.now() - started,
             finished_at: new Date().toISOString(),
           }).eq("id", reserved.id);
