@@ -72,6 +72,7 @@ export interface RunExportInput {
   onRollback?: (id: string) => Promise<void>;
   beforeUpdate?: (remote: unknown) => Promise<void>;
   allowRecreate?: boolean;
+  onReadback?: (remote: unknown) => Promise<void>;
   onVerifying?: () => Promise<void>;
 }
 
@@ -116,6 +117,7 @@ export async function runExport(
   const { ctx, payload, imageUrl, supabaseHost } = input;
   const warnings: string[] = [];
 
+  await ctx.onPhase?.("destination");
   const existing = await resolveExistingId(ctx, input.existingId, ops);
   const existingId = existing?.id ?? null;
   if (input.existingId && !existingId && input.allowRecreate === false) {
@@ -158,6 +160,9 @@ export async function runExport(
       await sleep(5000); // L’identifiant est enregistré avant cette attente.
       await fill(id);
     } catch (fillErr) {
+      // Conserver la destination en cas de coupure : la reprise ne doit jamais recréer.
+      if (ctx.beforeStage && (!(fillErr instanceof CookidooHttpError) ||
+        fillErr.status === 429 || fillErr.status >= 500)) throw fillErr;
       // Rollback best-effort : ne pas laisser une recette vide sur Cookidoo.
       try {
         await ops.deleteRecipe(ctx, id);
@@ -171,6 +176,7 @@ export async function runExport(
 
   // Image : best-effort — un échec n'invalide pas l'export.
   if (imageUrl) {
+    await ctx.onPhase?.("image", warnings);
     try {
       await sleep(2000);
       await ops.uploadRecipeImage(ctx, id, imageUrl, supabaseHost);
@@ -182,6 +188,7 @@ export async function runExport(
     warnings.push("no_image");
   }
 
+  await ctx.onPhase?.("verifying", warnings);
   await input.onVerifying?.();
 
   // Contrôle du guided cooking : l'API accepte des annotations qu'elle dégrade
@@ -190,7 +197,9 @@ export async function runExport(
   let unguided: number[] = [];
   try {
     await sleep(2000);
-    warnings.push(...verifyReadback(payload, await ops.getRecipe(ctx, id)));
+    const remote = await ops.getRecipe(ctx, id);
+    warnings.push(...verifyReadback(payload, remote));
+    await input.onReadback?.(remote);
   } catch {
     warnings.push("content_not_verified");
   }
@@ -201,6 +210,7 @@ export async function runExport(
     ) => (step.annotations.some((a) => a.type !== "INGREDIENT") ? i : -1))
     .filter((i) => i >= 0);
   if (expectedGuided.length > 0) {
+    await ctx.onPhase?.("device", warnings);
     try {
       await sleep(2000);
       unguided = await ops.findUnguidedSteps(ctx, id, expectedGuided, payload.instructions);
