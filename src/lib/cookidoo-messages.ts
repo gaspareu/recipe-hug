@@ -36,6 +36,11 @@ export function cookidooErrorMessage(code?: string | null, retryAt?: string | nu
   return COOKIDOO_ERRORS[code ?? ''] ?? 'Le service est momentanément indisponible. Votre recette est conservée. Réessayez plus tard.';
 }
 export const COOKIDOO_WARNINGS: Record<string, string> = {
+  tools_not_updated: 'Vérifiez le modèle de Thermomix dans Cookidoo.',
+  yield_not_updated: 'Vérifiez le nombre de portions dans Cookidoo avant de modifier les quantités.',
+  times_not_updated: 'Cookidoo a refusé les durées récapitulatives. Consultez les durées de chaque étape.',
+  hints_not_updated: 'Les conseils n’ont pas pu être mis à jour.',
+  review_not_updated: 'Cookidoo a refusé la demande de révision. Vérifiez les commandes du TM7 avant de cuisiner.',
   image_not_transferred: 'La photo n’a pas pu être transférée.',
   title_not_updated: 'Le titre n’a pas pu être mis à jour.',
   steps_not_guided: 'Certaines étapes n’ont pas conservé leurs commandes. Vérifiez-les avant de cuisiner.',
