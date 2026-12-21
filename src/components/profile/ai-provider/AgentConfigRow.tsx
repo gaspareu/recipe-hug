@@ -59,7 +59,7 @@ export const AgentConfigRow = ({
     } else {
       // Find first compatible model for this provider
       const providerModels = compatibleModels.filter(m =>
-        provider === 'anthropic' || m.provider === provider
+        m.provider === provider
       );
       const firstModel = providerModels[0]?.value || null;
       onChange({ provider, model: firstModel });
@@ -70,7 +70,7 @@ export const AgentConfigRow = ({
     const modelInfo = compatibleModels.find(m => m.value === model);
     if (modelInfo) {
       onChange({
-        provider: effectiveProvider,
+        provider: modelInfo.provider,
         model
       });
     }
