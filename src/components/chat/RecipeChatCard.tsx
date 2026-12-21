@@ -8,9 +8,20 @@ import { scaleIngredients } from '@/lib/recipe-scaling';
 import type { RecipeCard } from '@/hooks/useChatEngine';
 import type { Ingredient } from '@/types/recipe';
 
-const CookidooDialog = lazy(async () => ({
-  default: (await import('@/components/recipes/ExportToCookidooButton')).ExportToCookidooButton,
-}));
+// Une erreur de téléchargement du dialogue ne doit pas démonter Chef.
+const CookidooDialog = lazy(async () => {
+  try {
+    return { default: (await import('@/components/recipes/ExportToCookidooButton')).ExportToCookidooButton };
+  } catch {
+    return { default: function CookidooUnavailable() {
+      return (
+        <p className="col-span-2 text-sm text-muted-foreground" role="alert">
+          Impossible d’ouvrir Cookidoo. Gardez cette conversation ouverte et réessayez depuis la fiche après actualisation.
+        </p>
+      );
+    } };
+  }
+});
 
 const PORTIONS_MIN = 1;
 const PORTIONS_MAX = 12;

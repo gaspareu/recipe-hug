@@ -12,6 +12,8 @@ export function setErrorMonitoringInitialized(value: boolean): void {
  * erreur : l'observabilité ne doit pas devenir une source de données métier.
  */
 export function safeRouteName(pathname: string): string {
+  if (/^\/compositions\/[^/]+\/edit$/.test(pathname)) return '/compositions/:id/edit';
+  if (/^\/compositions\/[^/]+$/.test(pathname)) return '/compositions/:id';
   if (/^\/recipes\/[^/]+\/edit$/.test(pathname)) return '/recipes/:id/edit';
   if (/^\/recipes\/[^/]+$/.test(pathname)) return '/recipes/:id';
 
@@ -49,7 +51,7 @@ export function redactSentryEvent(event: Parameters<NonNullable<Parameters<typeo
 }
 
 /** Envoie uniquement une erreur normalisée de route, jamais l'erreur brute. */
-export function reportRouteError(error: unknown, pathname: string, isChunkLoadError: boolean): void {
+export function reportRouteError(error: unknown, pathname: string, isChunkLoadError: boolean, recovery?: 'reload' | 'manual'): void {
   if (!initialized) return;
 
   const errorType = error instanceof Error && /^[A-Za-z][A-Za-z0-9_]*Error$/.test(error.name)
@@ -58,11 +60,17 @@ export function reportRouteError(error: unknown, pathname: string, isChunkLoadEr
   const safeError = new Error(isChunkLoadError ? 'Chargement de module échoué' : 'Rendu de route échoué');
   safeError.name = errorType;
 
+  // Conserver uniquement l’emplacement compilé, sans URL, paramètres ni message.
+  const frame = error instanceof Error ? error.stack?.match(/\/assets\/([\w-]+\.js:\d+:\d+)/)?.[1] : undefined;
   Sentry.captureException(safeError, {
     tags: {
       source: 'route-error',
       route: safeRouteName(pathname),
       chunk_load: String(isChunkLoadError),
+      ...(recovery && { recovery }),
+      ...(frame && { app_frame: frame }),
+      online: String(navigator.onLine),
+      controlled: String(!!navigator.serviceWorker?.controller),
     },
   });
 }

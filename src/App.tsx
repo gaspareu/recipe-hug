@@ -20,18 +20,22 @@ import { OfflineBanner } from "@/components/OfflineBanner";
 import { RouteError } from "@/components/RouteError";
 import { Toaster } from '@/components/ui/sonner';
 
-// Lazy load pages for code-splitting
-const Auth = lazy(() => import("./pages/Auth"));
-const Home = lazy(() => import("./pages/Home"));
-const Dashboard = lazy(() => import("./pages/Dashboard"));
-const RecipeDetail = lazy(() => import("./pages/RecipeDetail"));
-const RecipeEdit = lazy(() => import("./pages/RecipeEdit"));
-const RecipeNew = lazy(() => import("./pages/RecipeNew"));
-const Profile = lazy(() => import("./pages/Profile"));
-const MealPlanning = lazy(() => import("./pages/MealPlanning"));
-const CompositionEditor = lazy(() => import("./pages/CompositionEditor"));
-const CompositionDetail = lazy(() => import("./pages/CompositionDetail"));
-const NotFound = lazy(() => import("./pages/NotFound"));
+import { loadPage } from '@/lib/chunk-error';
+
+function lazyPage<T extends React.ComponentType>(load: () => Promise<{ default: T }>) {
+  return lazy(() => loadPage(load));
+}
+const Auth = lazyPage(() => import("./pages/Auth"));
+const Home = lazyPage(() => import("./pages/Home"));
+const Dashboard = lazyPage(() => import("./pages/Dashboard"));
+const RecipeDetail = lazyPage(() => import("./pages/RecipeDetail"));
+const RecipeEdit = lazyPage(() => import("./pages/RecipeEdit"));
+const RecipeNew = lazyPage(() => import("./pages/RecipeNew"));
+const Profile = lazyPage(() => import("./pages/Profile"));
+const MealPlanning = lazyPage(() => import("./pages/MealPlanning"));
+const CompositionEditor = lazyPage(() => import("./pages/CompositionEditor"));
+const CompositionDetail = lazyPage(() => import("./pages/CompositionDetail"));
+const NotFound = lazyPage(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient();
 

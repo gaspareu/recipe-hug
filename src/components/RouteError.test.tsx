@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { AppErrorFallback } from './AppErrorFallback';
 import { RouteError } from './RouteError';
-import { isChunkLoadError } from '@/lib/chunk-error';
+import { isChunkLoadError, loadPage } from '@/lib/chunk-error';
 
 function renderWithRouteError(error: unknown) {
   const router = createMemoryRouter(
@@ -41,6 +41,13 @@ describe('RouteError', () => {
     expect(await screen.findByText('Une erreur est survenue')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Actualiser/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Accueil/i })).toBeInTheDocument();
+  });
+
+  it('conserve une issue manuelle si aucun nouveau document n’est disponible', async () => {
+    const error = new TypeError('Load failed');
+    await expect(loadPage(() => Promise.reject(error))).rejects.toBe(error);
+    renderWithRouteError(error);
+    expect(await screen.findByRole('button', { name: 'Actualiser' })).toBeEnabled();
   });
 
   it('affiche un message « nouvelle version » sur ChunkLoadError', async () => {

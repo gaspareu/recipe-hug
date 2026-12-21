@@ -1,5 +1,11 @@
 {
+  "headers": [
+    {
+      "source": "/(sw.js|registerSW.js|index.html)",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    }
+  ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ]
 }

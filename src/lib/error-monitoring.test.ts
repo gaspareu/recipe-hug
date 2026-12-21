@@ -47,6 +47,17 @@ describe('error-monitoring', () => {
     expect(event.transaction).toBeUndefined();
   });
 
+  it('identifie le module de la page sans envoyer son URL ni les données privées', async () => {
+    const { reportRouteError, setErrorMonitoringInitialized } = await import('./error-monitoring');
+    setErrorMonitoringInitialized(true);
+    const error = new Error('données privées');
+    error.stack = 'at render (https://example.test/assets/Dashboard-abc.js:3:42)';
+    reportRouteError(error, '/compositions/privé', true, 'manual');
+    const capture = sentry.captureException.mock.calls[0];
+    expect(capture[1].tags).toMatchObject({ app_frame: 'Dashboard-abc.js:3:42', route: '/compositions/:id', recovery: 'manual' });
+    expect(JSON.stringify(capture)).not.toMatch(/privé|example.test/);
+  });
+
   it('normalise la route et le message avant de capturer une erreur de route', async () => {
     const { reportRouteError, setErrorMonitoringInitialized } = await import('./error-monitoring');
     setErrorMonitoringInitialized(true);
@@ -54,7 +65,7 @@ describe('error-monitoring', () => {
 
     expect(sentry.captureException).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'TypeError', message: 'Rendu de route échoué' }),
-      { tags: { source: 'route-error', route: '/recipes/:id', chunk_load: 'false' } },
+      { tags: { source: 'route-error', route: '/recipes/:id', chunk_load: 'false', online: 'true', controlled: 'false' } },
     );
   });
 });

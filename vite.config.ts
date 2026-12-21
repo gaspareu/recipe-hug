@@ -54,10 +54,14 @@ export default defineConfig(() => ({
         })]
       : []),
     VitePWA({
-      registerType: "autoUpdate",
+      // Conserver les modules précachés tant qu'un onglet utilise cette version.
+      // L'installation reste automatique, l'activation attend la fermeture des clients.
+      registerType: "prompt",
       includeAssets: ["favicon.ico", "icons/*.png", "placeholder.svg"],
       manifest: false, // On utilise le manifest.json existant
       workbox: {
+        skipWaiting: false,
+        clientsClaim: false,
         globPatterns: ["**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}"],
         runtimeCaching: [
           {
