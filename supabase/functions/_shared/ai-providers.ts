@@ -1,6 +1,14 @@
 // ===== Shared AI Provider Call Helpers =====
 
 import { AIConfig } from "./ai-types.ts";
+import { GEMINI_TEXT_REPLACEMENT, OPENAI_TEXT_MODEL } from "./ai-model-replacements.ts";
+
+/** Luna exige reasoning_effort=none avec les outils via Chat Completions. */
+function openAICompatOptions(config: AIConfig): Record<string, unknown> {
+  return config.provider === "openai" && config.model === OPENAI_TEXT_MODEL
+    ? { reasoning_effort: "none" }
+    : {};
+}
 
 export type MessageContentPart =
   | { type: "text"; text: string }
@@ -68,7 +76,7 @@ export async function callAINonStreaming(config: AIConfig, messages: ChatMessage
   const response = await fetch(config.endpoint, {
     method: "POST",
     headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: config.model, messages }),
+    body: JSON.stringify({ model: config.model, messages, ...openAICompatOptions(config) }),
     signal,
   });
 
@@ -139,7 +147,7 @@ export async function callAIStreaming(
 }
 
 async function callOpenAICompatStreaming(config: AIConfig, messages: ChatMessage[], options: StreamCallOptions): Promise<Response> {
-  const body: Record<string, unknown> = { model: config.model, messages, stream: options.stream ?? true };
+  const body: Record<string, unknown> = { model: config.model, messages, stream: options.stream ?? true, ...openAICompatOptions(config) };
   if (options.tools?.length) body.tools = options.tools;
 
   return fetch(config.endpoint, {
@@ -188,7 +196,13 @@ async function callGeminiStreaming(config: AIConfig, messages: ChatMessage[], op
     }
   }
 
-  const body: Record<string, unknown> = { contents: mergedMessages, generationConfig: { temperature: 0.7, maxOutputTokens: 8192 } };
+  const body: Record<string, unknown> = {
+    contents: mergedMessages,
+    generationConfig: {
+      maxOutputTokens: 8192,
+      ...(config.model === GEMINI_TEXT_REPLACEMENT ? {} : { temperature: 0.7 }),
+    },
+  };
   if (options.tools?.length) {
     body.tools = [{
       functionDeclarations: options.tools.map((t) => ({
@@ -523,6 +537,7 @@ export function buildToolCallRequest(
         { role: "user", content: userPrompt },
       ],
       tools,
+      ...openAICompatOptions(config),
       ...(forcedToolName ? { tool_choice: { type: "function", function: { name: forcedToolName } } } : {}),
     },
   };
@@ -563,6 +578,7 @@ export function buildVisionRequest(config: AIConfig, systemPrompt: string, image
 
   return {
     model: config.model,
+    ...openAICompatOptions(config),
     messages: [
       { role: "system", content: systemPrompt },
       {
@@ -629,6 +645,15 @@ export function buildSimpleRequest(
   }
 
   headers["Authorization"] = `Bearer ${config.apiKey}`;
+  const options = { ...extraOptions };
+  if (
+    (config.provider === "openai" && config.model === OPENAI_TEXT_MODEL) ||
+    (config.provider === "gemini" && config.model === GEMINI_TEXT_REPLACEMENT)
+  ) {
+    delete options.top_k;
+    delete options.temperature;
+    delete options.top_p;
+  }
   return {
     headers,
     body: {
@@ -637,7 +662,8 @@ export function buildSimpleRequest(
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      ...extraOptions,
+      ...options,
+      ...openAICompatOptions(config),
     },
   };
 }
