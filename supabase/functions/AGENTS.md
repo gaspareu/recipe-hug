@@ -263,7 +263,15 @@ Export d'une recette recipe-hug vers le compte Cookidoo de l'utilisateur (« Mes
     Le contrôle final relit la recette et la vue appareil avant d'annoncer le succès.
 
     **Résultat incertain** : un envoi expiré devient `unknown` et bloque un nouvel envoi.
-    `check` vérifie une destination connue. Sans destination vérifiable, `acknowledge_absent`
+    Avec une destination connue, le serveur tente une reprise automatique. La fiche déclenche
+    aussi `check` à la réouverture si le traitement s’est arrêté avant cette tentative.
+    Le passage conditionnel de `unknown` à `pending` et `diagnostics.recovered_at` limitent
+    la reprise automatique à une par envoi. Le bouton de reprise reste disponible ensuite.
+    `diagnostics.checkpoint` contient des empreintes, jamais le contenu distant. Les PATCH
+    reprennent sur le même identifiant après comparaison de la source et de la copie distante.
+    Une photo interrompue est signalée sans répéter son téléversement. La phase `device`
+    correspond à la vérification des commandes du TM7 via la vue appareil.
+    Sans destination vérifiable, `acknowledge_absent`
     requiert une confirmation explicite après consultation de Cookidoo. Les modifications
     distantes, destinations supprimées et créations partielles exigent aussi une confirmation
     liée à la tentative courante ; aucun remplacement/recréation silencieux.

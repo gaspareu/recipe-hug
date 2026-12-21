@@ -12,7 +12,7 @@ import { useCookidooConnector } from '@/hooks/useCookidooConnector';
 import { useCookidooExport, CookidooError } from '@/hooks/useCookidooExport';
 import { CookidooActivity } from './CookidooActivity';
 import { useCookidooClock } from '@/hooks/useCookidooClock';
-import { cookidooErrorMessage, COOKIDOO_WARNINGS } from '@/lib/cookidoo-messages';
+import { cookidooPhase, cookidooErrorMessage, COOKIDOO_WARNINGS } from '@/lib/cookidoo-messages';
 
 interface Props { recipeId: string; open?: boolean; onOpenChange?: (open: boolean) => void; showTrigger?: boolean | 'external'; returnFocus?: { current: HTMLButtonElement | null } }
 export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenChange, showTrigger = true, returnFocus }: Props) {
@@ -32,10 +32,11 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
   const notified = useRef(new Set<string>());
   const open = controlledOpen ?? internalOpen;
   const setOpen = (value: boolean) => { if (controlledOpen === undefined) setInternalOpen(value); onOpenChange?.(value); };
-  const busy = flow.prepare.isPending || flow.send.isPending || adaptation?.status === 'preparing' || job?.status === 'pending';
+  const checking = !!flow.recovering || !!flow.check.isPending;
+  const busy = checking || flow.prepare.isPending || flow.send.isPending || adaptation?.status === 'preparing' || job?.status === 'pending';
 
   const adapting = flow.prepare.isPending || adaptation?.status === 'preparing';
-  const sending = flow.send.isPending || job?.status === 'pending';
+  const sending = checking || flow.send.isPending || job?.status === 'pending';
   const now = useCookidooClock(open && !!adaptation?.retry_at);
   const cooldown = adaptation?.error_code === 'preparation_rate_limited' && !!adaptation.retry_at && Date.parse(adaptation.retry_at) > now;
 
@@ -45,7 +46,7 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
   const pendingJob = useRef<string | null>(null);
   useEffect(() => {
     if (!job) return;
-    if (job.status === 'pending') { pendingJob.current = job.id; return; }
+    if (job.status === 'pending' || (job.status === 'unknown' && checking)) { pendingJob.current = job.id; return; }
     if (notified.current.has(job.id + job.status)) return;
     if (!open && job.status === 'success' && pendingJob.current !== job.id && !job.warnings?.some(w => !['no_image', 'image_not_transferred'].includes(w))) {
       notified.current.add(job.id + job.status);
@@ -69,7 +70,7 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
     } else {
       toast.error('La recette n’a pas pu être envoyée', { description: cookidooErrorMessage(job.error_code) });
     }
-  }, [job, open]);
+  }, [checking, job, open]);
 
   async function perform(action: () => Promise<unknown>, title: string) {
     setLastError(null);
@@ -80,7 +81,7 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
       toast.error(title, { description: message });
     }
   }
-  const summary = job?.status === 'pending' ? job.phase === 'verifying' ? 'Vérification sur Cookidoo…' : 'Envoi vers Cookidoo…'
+  const summary = job?.status === 'pending' ? cookidooPhase(job.phase)[1] + '…'
     : adaptation?.status === 'preparing' ? 'Adaptation pour votre TM7…'
     : job?.status === 'unknown' ? 'Résultat de l’envoi à vérifier'
     : job?.status === 'success' ? (job.adaptation_id && job.adaptation_id !== adaptation?.id ? 'Version précédente disponible sur Cookidoo' : 'Disponible sur Cookidoo')
@@ -145,8 +146,10 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
         </div> : !status.data?.configured ? <div className="p-4 sm:p-6">
           <CookidooSettingsContent />
         </div> : <div className="space-y-4 p-4 text-sm leading-relaxed sm:p-6">
-          {(adapting || sending) && <CookidooActivity key={sending ? `send-${job?.id ?? "starting"}` : `prepare-${adaptation?.id ?? "starting"}`} sending={sending} verifying={job?.phase === 'verifying'} startedAt={adapting ? adaptation?.started_at : undefined} />}
+          {(adapting || sending) && <CookidooActivity key={sending ? `send-${job?.id ?? "starting"}` : `prepare-${adaptation?.id ?? "starting"}`} sending={sending} phase={flow.send.isPending ? 'sending' : job?.phase} recovering={checking || !!job?.recovered_at} startedAt={adapting ? adaptation?.started_at : flow.send.isPending ? undefined : job?.created_at} />}
           {summary && !adapting && !sending && <p role="status" aria-live="polite" className="font-medium text-primary">{summary}</p>}
+          {!sending && !adapting && job && ['unknown', 'failed'].includes(job.status) && job.phase && <p className="text-muted-foreground">Dernière étape · {cookidooPhase(job.phase)[1]}</p>}
+          {job?.status === 'success' && job.recovered_at && <p className="text-muted-foreground">Envoi confirmé après une interruption. La même recette a été conservée.</p>}
           {flow.unavailable && <p role="alert">{cookidooErrorMessage('backend_updating')}</p>}
           {(lastError || flow.error) && <div role="alert" className="space-y-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-3"><p>{lastError ?? cookidooErrorMessage('connection_unknown')}</p><Button variant="outline" onClick={() => void flow.refresh()}>Actualiser l’état</Button></div>}
           {adaptation?.status === 'ready' && adaptation.reused && <p className="text-muted-foreground">Aucune nouvelle adaptation n’est nécessaire.</p>}
@@ -181,9 +184,9 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
             {['destination_missing', 'partial_created'].includes(job.error_code ?? '') && <Label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 leading-relaxed"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={recreateRemote} onChange={e => setRecreateJob(e.target.checked ? job.id : null)} />J’ai vérifié que la recette précédente est supprimée. Créer une nouvelle recette dans Cookidoo.</Label>}
           </div>}
           {job?.status === 'success' && (job.warnings ?? []).filter(w => w !== 'no_image').length > 0 && <div className="space-y-2"><p className="font-medium">Détails de l’envoi</p><ul className="list-disc pl-5">{job.warnings.filter(w => w !== 'no_image').map(w => <li key={w}>{COOKIDOO_WARNINGS[w] ?? 'Un point de cet envoi reste à vérifier dans Cookidoo.'}</li>)}</ul></div>}
-          {job?.cookidoo_url && <Button asChild variant="outline" className="w-full"><a href={job.cookidoo_url} target="_blank" rel="noopener noreferrer">Ouvrir dans Cookidoo <ExternalLink className="ml-2 h-4 w-4" /></a></Button>}
-          {job?.status === 'unknown' ? <div className="space-y-3">
-            <p>{cookidooErrorMessage('result_unknown')}</p><Button variant="outline" disabled={flow.check.isPending} onClick={() => void perform(() => flow.check.mutateAsync(), 'Envoi encore à vérifier')}>Vérifier l’envoi</Button>
+          {!sending && job?.cookidoo_url && <Button asChild variant="outline" className="w-full"><a href={job.cookidoo_url} target="_blank" rel="noopener noreferrer">Ouvrir dans Cookidoo <ExternalLink className="ml-2 h-4 w-4" /></a></Button>}
+          {job?.status === 'unknown' ? checking ? null : <div className="space-y-3">
+            <p>{cookidooErrorMessage('result_unknown')}</p><Button variant="outline" disabled={flow.check.isPending} onClick={() => void perform(() => flow.check.mutateAsync(), 'Envoi encore à vérifier')}>{job.cookidoo_recipe_id && job.can_recover ? 'Vérifier et reprendre' : 'Vérifier l’envoi'}</Button>
             <Label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 leading-relaxed"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={confirmedAbsent} onChange={e => setAbsentJob(e.target.checked ? job.id : null)} />J’ai vérifié dans Cookidoo : cette tentative n’a créé ni modifié de recette.</Label>
             <Button variant="outline" disabled={!confirmedAbsent || flow.acknowledgeAbsent.isPending} onClick={() => void perform(() => flow.acknowledgeAbsent.mutateAsync(), 'Vérification impossible')}>Confirmer l’absence d’envoi</Button>
           </div> : adaptation?.status === 'ready' ? <Button className="h-auto min-h-11 w-full whitespace-normal" disabled={busy || flow.isRefreshing || flow.unavailable || (job?.error_code === 'remote_changed' && !replaceRemote) || (['destination_missing', 'partial_created'].includes(job?.error_code ?? '') && !recreateRemote)} onClick={() => void perform(() => flow.send.mutateAsync({ replace_remote: replaceRemote, recreate_remote: recreateRemote }), 'L’envoi n’a pas pu être confirmé')}>

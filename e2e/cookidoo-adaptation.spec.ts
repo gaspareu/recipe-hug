@@ -12,7 +12,8 @@ for (const width of [1280, 390]) {
     const source = { title, user_id: user!.id, servings: 4, ingredients: [{ name: 'farine', quantity: 300, unit: 'g' }], steps: [{ order: 1, text: 'Mélanger la farine dans un saladier.' }] };
     const { data: recipe, error } = await client.from('recipes').insert(source).select('id').single();
     expect(error).toBeNull();
-    let preparations = 0, sends = 0;
+    let preparations = 0, sends = 0, checks = 0;
+    let interrupted = false;
     let ready = false, sent = false;
     const state = () => ({ ok: true, has_destination: sent, adaptation: ready ? { id: 'a1', status: 'ready', recipe: { title, ingredients: source.ingredients, steps: [{ order: 1, text: 'Mettre 300 g de farine dans le bol. Pétrir 2 min.' }] }, ingredients: ['300 g de farine'], changes: ['Pétrissage dans le bol au lieu du saladier.'], notes: [], blockers: [], guided_steps: 1, reused: true, confirmation: { token: 'test', expires_at: Date.now() + 900000 } } : null, job: sent ? { id: `j-${recipe!.id}`, adaptation_id: 'a1', status: 'success', phase: 'done', warnings: [], updated: false, cookidoo_url: 'https://cookidoo.fr/created-recipes/fr-FR/test' } : null });
     await page.route('**/functions/v1/manage-cookidoo-credentials', route => route.fulfill({ json: { configured: true } }));
@@ -21,7 +22,20 @@ for (const width of [1280, 390]) {
       const body = route.request().postDataJSON();
       if (body.action === 'prepare') { preparations++; ready = true; }
       if (body.action === 'send') { sends++; sent = true; return route.fulfill({ json: { ok: true, export_id: `j-${recipe!.id}` } }); }
-      return route.fulfill({ json: state() });
+      if (body.action === 'check') {
+        expect(body.automatic).toBe(true);
+        expect(body.job_id).toBe(`j-${recipe!.id}`);
+        checks++;
+        return route.fulfill({ json: { ok: true } });
+      }
+      const result = state();
+      if (sends === 1 && !checks && result.job) {
+        return route.fulfill({ json: { ...result, job: { ...result.job,
+          status: interrupted ? 'unknown' : 'pending', phase: 'instructions',
+          can_recover: true, cookidoo_recipe_id: 'test', created_at: new Date().toISOString(),
+        } } });
+      }
+      return route.fulfill({ json: result });
     });
     try {
       await page.goto(`/recipes/${recipe!.id}`);
@@ -31,7 +45,9 @@ for (const width of [1280, 390]) {
       await expect(page.getByText('Pétrissage dans le bol au lieu du saladier.')).toBeVisible();
       expect(sends).toBe(0);
       await page.getByRole('button', { name: 'Envoyer cette version' }).click();
-      await expect(page.getByRole('link', { name: 'Ouvrir dans Cookidoo' })).toBeVisible();
+      await expect(page.getByRole('progressbar')).toHaveAttribute('value', '3');
+      await expect(page.getByRole('link', { name: 'Ouvrir dans Cookidoo' })).toHaveCount(0);
+      interrupted = true;
       await page.keyboard.press('Escape');
       await page.reload();
       await expect(page.getByText('Disponible sur Cookidoo', { exact: true })).toBeVisible();
@@ -42,6 +58,7 @@ for (const width of [1280, 390]) {
       await expect(page.getByText(/Aucune nouvelle adaptation/)).toBeVisible();
       expect(preparations).toBe(1);
       expect(sends).toBe(1);
+      expect(checks).toBe(1);
       await page.getByRole('button', { name: 'Mettre à jour sur Cookidoo' }).click();
       await expect.poll(() => sends).toBe(2);
       expect(preparations).toBe(1);

@@ -49,3 +49,24 @@ export const COOKIDOO_WARNINGS: Record<string, string> = {
   annotations_mismatch: 'Certains réglages ou certaines mesures n’ont pas été conservés. Vérifiez les étapes avant de cuisiner.',
   device_check_failed: 'Les commandes destinées au TM7 n’ont pas pu être vérifiées.',
 };
+
+const phases: Record<string, [number, string]> = {
+  sending: [1, 'Connexion à Cookidoo'],
+  destination: [1, 'Recherche de la recette sur Cookidoo'],
+  ingredients: [2, 'Envoi des ingrédients'],
+  instructions: [3, 'Envoi des étapes et des commandes TM7'],
+  metadata: [4, 'Envoi des portions, durées et réglages'],
+  metadata_privacy: [4, 'Vérification du statut privé'],
+  metadata_tools: [4, 'Envoi du modèle de Thermomix'],
+  metadata_yield: [4, 'Envoi des portions'],
+  metadata_times: [4, 'Envoi des durées'],
+  metadata_hints: [4, 'Envoi des conseils'],
+  metadata_review: [4, 'Envoi séparé des réglages refusés en groupe'],
+  image: [5, 'Transfert de la photo'],
+  verifying: [6, 'Vérification du contenu sur Cookidoo'],
+  device: [7, 'Contrôle des commandes du TM7'],
+};
+
+export function cookidooPhase(phase?: string) {
+  return phase && Object.hasOwn(phases, phase) ? phases[phase] : phases.sending;
+}

@@ -14,6 +14,7 @@ import {
   createRecipe,
   deleteRecipe,
   fillRecipe,
+  fillMetadata,
   findUnguidedSteps,
   getRecipe,
   recipeWebUrl,
@@ -51,6 +52,7 @@ import {
   verifyConfirmation,
 } from "../_shared/cookidoo/adaptation.ts";
 import { boundedCookidooFetch } from "../_shared/cookidoo/operation.ts";
+import { assertUnchanged, isNewEmptyDestination, checkpoint, resumeMetadata, resumeStage, type Checkpoint } from "../_shared/cookidoo/recovery.ts";
 import { verifyReadback } from "../_shared/cookidoo/readback.ts";
 
 initializeEdgeErrorMonitoring();
@@ -96,7 +98,16 @@ interface AdaptationRow {
   attempt_id: string;
   request_context: { technical_water_ml?: number; clarifications?: string[] };
 }
+interface Diagnostics {
+  checkpoint?: Checkpoint;
+  recovered_at?: string;
+  source?: string;
+  newDestination?: boolean;
+  has_image?: boolean;
+}
 interface Job {
+  diagnostics?: Diagnostics;
+  warnings?: string[];
   id: string;
   status: "pending" | "success" | "failed" | "unknown";
   phase: string;
@@ -202,14 +213,16 @@ serve(async (req) => {
     let job = (activeJob ?? latestJob) as Job | null;
     if (
       job?.status === "pending" &&
-      Date.now() - Date.parse(job.created_at) > 180000
+      Date.now() - Date.parse(job.diagnostics?.recovered_at ?? job.created_at) > 180000
     ) {
-      const { error } = await admin.from("cookidoo_exports").update({
+      const { data: expired, error } = await admin.from("cookidoo_exports").update({
         status: "unknown",
         error_code: "result_unknown",
-      }).eq("id", job.id).eq("status", "pending");
+      }).eq("id", job.id).eq("status", "pending")
+        .filter("diagnostics->>recovered_at", job.diagnostics?.recovered_at ? "eq" : "is",
+          job.diagnostics?.recovered_at ?? null).select("*").maybeSingle();
       if (error) return fail("service_unavailable");
-      job = { ...job, status: "unknown" };
+      if (expired) job = expired as Job;
     }
     const safeJob = (value: Job | null) =>
       value
@@ -217,6 +230,9 @@ serve(async (req) => {
           id: value.id,
           status: value.status,
           phase: value.phase,
+          created_at: value.created_at,
+          recovered_at: value.diagnostics?.recovered_at,
+          can_recover: !!value.cookidoo_recipe_id && !!value.expected_payload,
           adaptation_id: value.adaptation_id,
           cookidoo_recipe_id: value.cookidoo_recipe_id,
           cookidoo_url: value.cookidoo_url,
@@ -462,7 +478,7 @@ serve(async (req) => {
     }
     if (action === "acknowledge_absent") {
       if (
-        !job || job.status !== "unknown" || body.confirmed_absent !== true
+        !job || job.status !== "unknown" || (body.job_id && body.job_id !== job.id) || body.confirmed_absent !== true
       ) return fail("result_unknown");
       const { error } = await admin.from("cookidoo_exports").update({
         status: "failed",
@@ -506,42 +522,126 @@ serve(async (req) => {
         fetchImpl,
       };
     }
-    if (action === "check") {
-      if (
-        !job || job.status !== "unknown" || !job.cookidoo_recipe_id ||
-        !job.expected_payload
-      ) return fail("result_unknown");
+    // Une seule reprise automatique par envoi, même avec deux onglets ouverts.
+    async function recover(previous: Job, automatic: boolean) {
+      const id = previous.cookidoo_recipe_id;
+      const expected = previous.expected_payload;
+      if (!id || !expected || (automatic && previous.diagnostics?.recovered_at)) return false;
+      const diagnostics = { ...previous.diagnostics, recovered_at: new Date().toISOString() };
+      let claim = admin.from("cookidoo_exports").update({
+        status: "pending", diagnostics, finished_at: null,
+      }).eq("id", previous.id).eq("user_id", user!.id).eq("status", "unknown");
+      if (automatic) claim = claim.is("diagnostics->>recovered_at", null);
+      const { data: acquired, error } = await claim.select("id").maybeSingle();
+      if (error || !acquired) return false;
+      let readingDestination = true;
       try {
-        const ctx = await context();
-        const remote = await getRecipe(ctx, job.cookidoo_recipe_id);
-        const warnings = verifyReadback(job.expected_payload, remote);
-        if (warnings.length) return fail("result_unknown");
-        const expected = job.expected_payload.instructions.flatMap((s, i) =>
+        const ctx = await context(previous.id);
+        const remote = await getRecipe(ctx, id);
+        readingDestination = false;
+        const warnings = (previous.warnings ?? []).filter(w =>
+          !["content_not_verified", "device_check_failed", "steps_not_guided"].includes(w)
+        );
+        let content = remote;
+        const saved = previous.phase === "destination" && diagnostics.newDestination &&
+            isNewEmptyDestination(remote, expected.name)
+          ? await checkpoint("ingredients", remote)
+          : diagnostics.checkpoint;
+        const split = previous.phase.startsWith("metadata_");
+        if (saved && (previous.phase === saved.stage || split || previous.phase === "destination")) {
+          const stage = split ? await resumeMetadata(saved, previous.phase, remote, expected)
+            : await resumeStage(saved, remote, expected);
+          if (stage !== "verified") {
+            const { data: current, error } = await admin.from("recipes")
+              .select("cookidoo_recipe_id,title,ingredients,steps,servings")
+              .eq("user_id", user!.id).eq("id", recipeId).single();
+            if (error || !current || current.cookidoo_recipe_id !== id ||
+              current.title !== expected.name || diagnostics.source !== await sourceFingerprint(current)) {
+              throw new Error("source_changed");
+            }
+            track(ctx, previous.id, diagnostics, () => id, { remote, warnings });
+            const issues = stage === "ingredients" || stage === "instructions" || stage === "metadata"
+              ? await fillRecipe(ctx, id, expected, stage)
+              : await fillMetadata(ctx, id, expected, stage);
+            warnings.push(...issues);
+            await ctx.onPhase?.("verifying", warnings);
+            await sleep(2000);
+            content = await getRecipe(ctx, id);
+          }
+          if (diagnostics.has_image) warnings.push("image_not_transferred");
+        } else if (previous.phase === "image") {
+          warnings.push("image_not_transferred");
+        } else if (!["verifying", "device", "sending"].includes(previous.phase)) {
+          throw new Error("remote_changed");
+        }
+        if (verifyReadback(expected, content).length) throw new Error("result_unknown");
+        const guided = expected.instructions.flatMap((s, i) =>
           s.annotations.some((a) => a.type !== "INGREDIENT") ? [i] : []
         );
-        const unguided = expected.length
-          ? await findUnguidedSteps(ctx, job.cookidoo_recipe_id, expected, job.expected_payload.instructions)
+        const unguided = guided.length
+          ? await findUnguidedSteps(ctx, id, guided, expected.instructions)
           : [];
-        const { error } = await admin.from("cookidoo_exports").update({
-          status: "success",
-          phase: "done",
-          error_code: null,
-          error_message: null,
-          warnings: unguided.length ? ["steps_not_guided"] : [],
-          unguided_steps: unguided,
-          cookidoo_url: recipeWebUrl(ctx, job.cookidoo_recipe_id),
-          finished_at: new Date().toISOString(),
-        }).eq("id", job.id).eq("status", "unknown");
-        if (error) return fail("service_unavailable");
-        const { error: mapError } = await admin.from("recipes").update({
-          cookidoo_remote_fingerprint: await remoteFingerprint(remote),
+        if (unguided.length) warnings.push("steps_not_guided");
+        const { data: mapped, error: mapError } = await admin.from("recipes").update({
+          cookidoo_remote_fingerprint: await remoteFingerprint(content),
           cookidoo_exported_at: new Date().toISOString(),
-        }).eq("id", recipeId).eq("user_id", user.id);
-        if (mapError) return fail("service_unavailable");
-        return json({ ok: true });
-      } catch {
-        return fail("result_unknown");
+        }).eq("id", recipeId).eq("user_id", user!.id).eq("cookidoo_recipe_id", id).select("id").maybeSingle();
+        if (mapError || !mapped) throw new Error("destination_save_failed");
+        const { error } = await admin.from("cookidoo_exports").update({
+          status: "success", phase: "done", error_code: null, error_message: null,
+          warnings: [...new Set(warnings)], unguided_steps: unguided,
+          cookidoo_url: recipeWebUrl(ctx, id),
+          duration_ms: Math.min(2147483647, Date.now() - Date.parse(previous.created_at)),
+          finished_at: new Date().toISOString(),
+        }).eq("id", previous.id).eq("status", "pending");
+        if (error) throw new Error("journal_failed");
+        return true;
+      } catch (failure) {
+        const conflict = failure instanceof Error && ["remote_changed", "source_changed"].includes(failure.message);
+        const missing = failure instanceof CookidooHttpError && [404, 410].includes(failure.status) && readingDestination;
+        await admin.from("cookidoo_exports").update({
+          status: conflict || missing ? "failed" : "unknown",
+          error_code: conflict ? failure.message : missing ? "destination_missing" : "result_unknown",
+          finished_at: new Date().toISOString(),
+        }).eq("id", previous.id).eq("status", "pending");
+        return false;
       }
+    }
+
+    function track(ctx: ClientCtx, jobId: string, diagnostics: Diagnostics,
+      destination: () => string | null, recovery?: { remote: unknown; warnings: string[] }) {
+      ctx.onPhase = async (phase, warnings) => {
+        if (recovery && phase.startsWith("metadata_")) {
+          const id = destination();
+          if (!id) throw new Error("destination_missing");
+          await assertUnchanged(phase, recovery.remote, await getRecipe(ctx, id));
+        }
+        const cumulative = [...new Set([...(recovery?.warnings ?? []), ...(warnings ?? [])])];
+        const { data, error } = await admin.from("cookidoo_exports").update({
+          phase, diagnostics, ...(warnings ? { warnings: cumulative } : {}),
+        }).eq("id", jobId).eq("status", "pending").select("id").maybeSingle();
+        if (error || !data) throw new Error("reservation_lost");
+      };
+      ctx.beforeStage = async (stage) => {
+        const id = destination();
+        if (!id) throw new Error("destination_missing");
+        delete diagnostics.checkpoint;
+        try {
+          const current = await getRecipe(ctx, id);
+          if (recovery) await assertUnchanged(stage, recovery.remote, current);
+          diagnostics.checkpoint = await checkpoint(stage, current);
+        } catch (error) {
+          if (recovery) throw error;
+          // Une vue indisponible ne doit jamais autoriser un rejeu automatique.
+        }
+        await ctx.onPhase!(stage);
+      };
+    }
+
+    if (action === "check") {
+      if (!job || job.status !== "unknown" || !job.cookidoo_recipe_id ||
+        !job.expected_payload || (body.job_id && body.job_id !== job.id)) return fail("result_unknown");
+      return await recover(job, body.automatic === true) ? json({ ok: true }) : fail("result_unknown");
     }
     const adaptation = stored as AdaptationRow | null;
     if (
@@ -588,6 +688,9 @@ serve(async (req) => {
       let destination: string | null = null;
       try {
         const ctx = await context(reserved.id);
+        const diagnostics: Diagnostics = { ...reserved.diagnostics, source: hash, has_image: !!row.source_image_url };
+        track(ctx, reserved.id, diagnostics, () => destination);
+        let remoteHash: string | null = null;
         const outcome = await runExport(
           {
             ctx,
@@ -604,8 +707,10 @@ serve(async (req) => {
                   row.cookidoo_remote_fingerprint
               ) throw new Error("remote_changed");
             },
+            onReadback: async (remote) => { remoteHash = await remoteFingerprint(remote); },
             onDestination: async (id) => {
               destination = id;
+              diagnostics.newDestination = id !== row.cookidoo_recipe_id;
               const { error: mapError } = await admin.from("recipes").update({
                 cookidoo_recipe_id: id,
               }).eq("id", recipeId).eq("user_id", user.id);
@@ -613,6 +718,7 @@ serve(async (req) => {
                 "cookidoo_exports",
               ).update({
                 cookidoo_recipe_id: id,
+                diagnostics, updated: !diagnostics.newDestination,
                 cookidoo_url: recipeWebUrl(ctx, id),
               }).eq("id", reserved.id);
               if (mapError || journalError) {
@@ -631,23 +737,12 @@ serve(async (req) => {
                 await captureEdgeException("export-recipe-cookidoo", "unlink_failed");
               }
             },
-            onVerifying: async () => {
-              const { error } = await admin.from("cookidoo_exports").update({
-                phase: "verifying",
-              }).eq("id", reserved.id);
-              if (error) throw new Error("journal_failed");
-            },
           },
           ops,
           sleep,
         );
-        let remoteHash: string | null = null;
-        try {
-          remoteHash = await remoteFingerprint(
-            await getRecipe(ctx, outcome.cookidoo_recipe_id),
-          );
-        } catch {
-          /* La relecture de runExport a déjà produit un avertissement. */
+        if (outcome.warnings.some(w => ["content_not_verified", "device_check_failed"].includes(w))) {
+          throw new Error("result_unknown");
         }
         const { error: mapError } = await admin.from("recipes").update({
           cookidoo_recipe_id: outcome.cookidoo_recipe_id,
@@ -681,7 +776,7 @@ serve(async (req) => {
         const unknown = code === "creation_unknown" ||
           (destination !== null && code !== "partial_created");
         await captureEdgeException("export-recipe-cookidoo", code);
-        const { error: writeError } = await admin.from("cookidoo_exports")
+        const { data: interrupted, error: writeError } = await admin.from("cookidoo_exports")
           .update({
             status: unknown ? "unknown" : "failed",
             error_code: code,
@@ -692,7 +787,10 @@ serve(async (req) => {
             ...(destination === null ? { cookidoo_url: null } : {}),
             duration_ms: Date.now() - started,
             finished_at: new Date().toISOString(),
-          }).eq("id", reserved.id);
+          }).eq("id", reserved.id).eq("status", "pending").select("*").maybeSingle();
+        if (unknown && interrupted?.cookidoo_recipe_id) {
+          await recover(interrupted as Job, true);
+        }
         if (writeError) {
           await captureEdgeException(
             "export-recipe-cookidoo",
