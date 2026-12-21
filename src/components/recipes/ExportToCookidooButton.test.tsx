@@ -150,3 +150,14 @@ it('un ancien envoi réussi ne valide pas la nouvelle adaptation', () => {
   expect(screen.getByText('Adapter').closest('li')).toHaveAttribute('aria-current', 'step');
   expect(screen.getByText('Envoyer').closest('li')).not.toHaveAttribute('aria-current');
 });
+
+it('retrouve l’étape en cours sans présenter une recette partielle comme disponible', () => {
+  Object.assign(state, { adaptation: ready, job: {
+    id: 'resume', status: 'pending', phase: 'instructions', recovered_at: new Date().toISOString(),
+    cookidoo_url: 'https://cookidoo.fr/recipe',
+  } });
+  renderButton();
+  expect(screen.getByRole('progressbar')).toHaveAttribute('value', '3');
+  expect(screen.getByText(/Reprise en cours sur la même recette/)).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Ouvrir dans Cookidoo/ })).not.toBeInTheDocument();
+});

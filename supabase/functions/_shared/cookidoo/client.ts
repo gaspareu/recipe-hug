@@ -10,6 +10,8 @@
  * (backoff exponentiel), sauf le POST de création sur 5xx (réponse ambiguë →
  * risque de doublon). `fetch`/`sleep` sont injectables (tests) via ClientCtx.
  */
+import { metadataGroups, metadataKeys, type MetadataKey } from "./metadata.ts";
+import type { FillStage } from "./recovery.ts";
 import type { CookidooRecipePayload, CookidooStep } from "./types.ts";
 
 const API_BASE = "https://cookidoo.fr";
@@ -53,6 +55,8 @@ export interface ClientCtx {
   sleepImpl?: (ms: number) => Promise<void>;
   /** Politique de ré-essai (défaut : DEFAULT_RETRY). */
   retry?: RetryPolicy;
+  beforeStage?: (stage: FillStage) => Promise<void>;
+  onPhase?: (phase: string, warnings?: string[]) => Promise<void>;
 }
 
 /** Pause simple. Exportée : l'edge function s'en sert pour cadencer l'export. */
@@ -163,12 +167,20 @@ export async function fillRecipe(
   ctx: ClientCtx,
   id: string,
   payload: CookidooRecipePayload,
+  start: FillStage = "ingredients",
 ): Promise<string[]> {
   const doSleep = ctx.sleepImpl ?? sleep;
-  await patchFields(ctx, id, { ingredients: payload.ingredients }, "ingredients");
-  await doSleep(2000);
-  await patchFields(ctx, id, { instructions: payload.instructions }, "instructions");
-  await doSleep(2000);
+  if (start === "ingredients") {
+    await ctx.beforeStage?.("ingredients");
+    await patchFields(ctx, id, { ingredients: payload.ingredients }, "ingredients");
+    await doSleep(2000);
+  }
+  if (start !== "metadata") {
+    await ctx.beforeStage?.("instructions");
+    await patchFields(ctx, id, { instructions: payload.instructions }, "instructions");
+    await doSleep(2000);
+  }
+  await ctx.beforeStage?.("metadata");
   const { tools, prepTime, cookTime, totalTime, hints, workStatus, recipeMetadata } = payload;
   const times = { prepTime, cookTime, totalTime };
   try {
@@ -182,22 +194,22 @@ export async function fillRecipe(
 
   // Un refus du lot ne doit pas faire perdre les ingrédients et étapes déjà écrits.
   // La confidentialité reste obligatoire. Ne jamais rejouer la création.
-  await doSleep(2000);
-  await patchFields(ctx, id, { workStatus }, "privacy");
+  return fillMetadata(ctx, id, payload, "privacy");
+}
+
+export async function fillMetadata(
+  ctx: ClientCtx, id: string, payload: CookidooRecipePayload, start: MetadataKey,
+): Promise<string[]> {
+  const groups = metadataGroups(payload);
   const warnings: string[] = [];
-  const groups = [
-    ["tools", { tools }],
-    ["yield", { yield: payload.yield }],
-    ["times", times],
-    ["hints", { hints }],
-    ["review", { recipeMetadata }],
-  ] as const;
-  for (const [stage, fields] of groups) {
-    await doSleep(2000);
+  for (const stage of metadataKeys.slice(metadataKeys.indexOf(start))) {
+    await (ctx.sleepImpl ?? sleep)(2000);
+    await ctx.onPhase?.("metadata_" + stage, warnings);
+    const fields = groups[stage];
     try {
       await patchFields(ctx, id, fields, stage);
     } catch (error) {
-      if (!(error instanceof CookidooHttpError && error.status === 400)) throw error;
+      if (stage === "privacy" || !(error instanceof CookidooHttpError && error.status === 400)) throw error;
       warnings.push(stage + "_not_updated");
     }
   }

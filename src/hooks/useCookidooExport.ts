@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -23,6 +24,9 @@ export interface CookidooExportJob {
   id: string;
   status: 'pending' | 'success' | 'failed' | 'unknown';
   phase: string;
+  created_at?: string;
+  recovered_at?: string;
+  can_recover?: boolean;
   adaptation_id?: string | null;
   cookidoo_recipe_id: string | null;
   cookidoo_url: string | null;
@@ -87,11 +91,25 @@ export function useCookidooExport(recipeId: string, enabled = true) {
     onSettled: () => cache.invalidateQueries({ queryKey: key }),
   });
   const check = useMutation({
-    mutationFn: () => request<OperationResponse>({ action: 'check' }),
+    mutationFn: () => request<OperationResponse>({ action: 'check', job_id: state.data?.job?.id }),
     onSettled: () => cache.invalidateQueries({ queryKey: key }),
   });
+  // Après une fermeture brutale, le serveur arbitre les demandes concurrentes.
+  const attempted = useRef<string | null>(null);
+  const automatic = useMutation({
+    mutationFn: (id: string) => request<OperationResponse>({ action: 'check', job_id: id, automatic: true }),
+    onSettled: () => cache.invalidateQueries({ queryKey: key }),
+  });
+  const interrupted = state.data?.job;
+  const recover = automatic.mutate;
+  useEffect(() => {
+    if (!enabled || !user || !interrupted?.can_recover || interrupted.status !== 'unknown' ||
+        !interrupted.cookidoo_recipe_id || interrupted.recovered_at || attempted.current === interrupted.id) return;
+    attempted.current = interrupted.id;
+    recover(interrupted.id);
+  }, [enabled, user, interrupted, recover]);
   const acknowledgeAbsent = useMutation({
-    mutationFn: () => request<OperationResponse>({ action: 'acknowledge_absent', confirmed_absent: true }),
+    mutationFn: () => request<OperationResponse>({ action: 'acknowledge_absent', confirmed_absent: true, job_id: state.data?.job?.id }),
     onSettled: () => cache.invalidateQueries({ queryKey: key }),
   });
   return {
@@ -99,6 +117,7 @@ export function useCookidooExport(recipeId: string, enabled = true) {
     job: state.data?.job ?? null,
     hasDestination: state.data?.has_destination ?? false,
     prepare, send, check, acknowledgeAbsent,
+    recovering: automatic.isPending,
     refresh: state.refetch,
     isRefreshing: state.isFetching,
     isLoading: capability.isLoading || (capability.data === true && state.isLoading),

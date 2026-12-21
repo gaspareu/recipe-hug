@@ -37,3 +37,17 @@ describe('useCookidooExport', () => {
     expect(supabase.functions.invoke).toHaveBeenCalledWith('export-recipe-cookidoo', { body: { recipe_id: 'r1', action: 'prepare', technical_water_ml: 500, clarifications: 'Eau uniquement pour la vapeur.' } });
   });
 });
+
+it('vérifie une interruption une seule fois après réouverture, sans nouvel envoi', async () => {
+  const calls: unknown[] = [];
+  vi.mocked(supabase.functions.invoke).mockImplementation(async (_, options) => {
+    const body = options?.body as { action?: string };
+    if (body?.action !== 'status' && body) calls.push(body);
+    return { data: options?.method === 'GET' ? { capabilities: ['cookidoo_adaptation_v2'] }
+      : { ...ready, job: { id: 'j2', status: 'unknown', can_recover: true, cookidoo_recipe_id: 'remote' } }, error: null } as never;
+  });
+  const { result } = renderHook(() => useCookidooExport('r2'), { wrapper });
+  await waitFor(() => expect(calls).toHaveLength(1));
+  await act(async () => { await result.current.refresh(); });
+  expect(calls).toEqual([{ recipe_id: 'r2', action: 'check', job_id: 'j2', automatic: true }]);
+});
