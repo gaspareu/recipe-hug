@@ -181,3 +181,17 @@ Deno.test("findUnguidedSteps : liens ingrédients seuls ne prouvent pas une comm
   const ctx = testCtx(() => okJson({ PromptDetails: { Prompts: [{ Type: "CustomerAnnotations", PreparationStepIndex: 0, Annotations: [{ IntentId: "weighing" }] }] } }));
   assertEquals(await findUnguidedSteps(ctx, "r1", [0]), [0]);
 });
+
+Deno.test("échec de remplissage : diagnostic HTTP limité à la phase et au statut", async () => {
+  for (const [index, stage] of ["ingredients", "instructions", "metadata"].entries()) {
+    const ctx = testCtx(call => call === index + 1
+      ? new Response("contenu privé", { status: 422 })
+      : okJson({}));
+    const error = await assertRejects(
+      () => fillRecipe(ctx, "secret", {} as CookidooRecipePayload),
+      CookidooHttpError,
+    );
+    assertEquals(error.diagnostic, stage + ":422");
+    assertEquals(ctx.calls(), index + 1);
+  }
+});

@@ -68,6 +68,8 @@ export interface RunExportInput {
   supabaseHost: string;
   /** Réservé au parcours persistant : sauvegarder l'id avant tout remplissage. */
   onDestination?: (id: string) => Promise<void>;
+  /** Uniquement après suppression confirmée de la nouvelle recette. */
+  onRollback?: (id: string) => Promise<void>;
   beforeUpdate?: (remote: unknown) => Promise<void>;
   allowRecreate?: boolean;
   onVerifying?: () => Promise<void>;
@@ -86,7 +88,7 @@ export type Sleep = (ms: number) => Promise<void>;
 /**
  * Détermine si un ré-export peut réutiliser l'identifiant Cookidoo mémorisé.
  *
- * 404 → la recette a été supprimée côté Cookidoo, on la recrée. Toute autre
+ * 404 ou 410 → destination absente, recréation selon confirmation. Toute autre
  * erreur (429, 5xx, réseau) remonte : recréer sur un doute fabriquerait
  * exactement le doublon que ce mécanisme sert à éviter.
  */
@@ -94,13 +96,12 @@ async function resolveExistingId(
   ctx: ClientCtx,
   existingId: string | null,
   ops: CookidooOps,
-): Promise<string | null> {
+): Promise<{ id: string; remote: unknown } | null> {
   if (!existingId) return null;
   try {
-    await ops.getRecipe(ctx, existingId);
-    return existingId;
+    return { id: existingId, remote: await ops.getRecipe(ctx, existingId) };
   } catch (lookupErr) {
-    if (lookupErr instanceof CookidooHttpError && lookupErr.status === 404) {
+    if (lookupErr instanceof CookidooHttpError && [404, 410].includes(lookupErr.status)) {
       return null;
     }
     throw lookupErr;
@@ -115,12 +116,13 @@ export async function runExport(
   const { ctx, payload, imageUrl, supabaseHost } = input;
   const warnings: string[] = [];
 
-  const existingId = await resolveExistingId(ctx, input.existingId, ops);
+  const existing = await resolveExistingId(ctx, input.existingId, ops);
+  const existingId = existing?.id ?? null;
   if (input.existingId && !existingId && input.allowRecreate === false) {
     throw new Error("destination_missing");
   }
-  if (existingId && input.beforeUpdate) {
-    await input.beforeUpdate(await ops.getRecipe(ctx, existingId));
+  if (existing && input.beforeUpdate) {
+    await input.beforeUpdate(existing.remote);
   }
 
   let id: string;
@@ -158,6 +160,7 @@ export async function runExport(
       } catch {
         throw new PartialCreateError(id, fillErr);
       }
+      await input.onRollback?.(id);
       throw fillErr; // rollback OK → échec classé normalement, sans résidu
     }
   }

@@ -20,7 +20,11 @@ const API_BASE = "https://cookidoo.fr";
  * message.
  */
 export class CookidooHttpError extends Error {
-  constructor(readonly status: number, message: string) {
+  get diagnostic(): string {
+    return this.stage + ":" + this.status;
+  }
+
+  constructor(readonly status: number, message: string, readonly stage = "request") {
     super(message);
     this.name = "CookidooHttpError";
   }
@@ -92,7 +96,7 @@ async function request<T>(
   method: string,
   path: string,
   body?: unknown,
-  opts: { idempotent?: boolean; accept?: string } = {},
+  opts: { stage?: string; idempotent?: boolean; accept?: string } = {},
 ): Promise<T> {
   const url = `${API_BASE}${path}`;
   const doFetch = ctx.fetchImpl ?? fetch;
@@ -120,6 +124,7 @@ async function request<T>(
     throw new CookidooHttpError(
       status,
       `${method} ${path} → HTTP ${status} : ${text.slice(0, 300)}`,
+      opts.stage ?? method,
     );
   }
 }
@@ -144,8 +149,8 @@ function recipePath(ctx: ClientCtx, id: string): string {
   return `/created-recipes/${ctx.lang}/${encodeURIComponent(id)}`;
 }
 
-function patchFields(ctx: ClientCtx, id: string, fields: Record<string, unknown>): Promise<unknown> {
-  return request(ctx, "PATCH", recipePath(ctx, id), fields);
+function patchFields(ctx: ClientCtx, id: string, fields: Record<string, unknown>, stage = "patch"): Promise<unknown> {
+  return request(ctx, "PATCH", recipePath(ctx, id), fields, { stage });
 }
 
 /**
@@ -160,9 +165,9 @@ export async function fillRecipe(
   payload: CookidooRecipePayload,
 ): Promise<void> {
   const doSleep = ctx.sleepImpl ?? sleep;
-  await patchFields(ctx, id, { ingredients: payload.ingredients });
+  await patchFields(ctx, id, { ingredients: payload.ingredients }, "ingredients");
   await doSleep(2000);
-  await patchFields(ctx, id, { instructions: payload.instructions });
+  await patchFields(ctx, id, { instructions: payload.instructions }, "instructions");
   await doSleep(2000);
   await patchFields(ctx, id, {
     tools: payload.tools,
@@ -173,7 +178,7 @@ export async function fillRecipe(
     hints: payload.hints,
     workStatus: payload.workStatus,
     recipeMetadata: payload.recipeMetadata,
-  });
+  }, "metadata");
 }
 
 /** Met à jour le nom d'une recette existante (ré-export « update-in-place »). */
