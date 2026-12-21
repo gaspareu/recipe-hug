@@ -219,7 +219,7 @@ Deno.test("Pétrin : annotation couvre le libellé et les quatre minutes", () =>
       annotation.position.offset,
       annotation.position.offset + annotation.position.length,
     ),
-    "Pétrin / 240 s",
+    "Pétrin / 4 min",
   );
 });
 

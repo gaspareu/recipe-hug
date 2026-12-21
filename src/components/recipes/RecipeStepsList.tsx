@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { Clock } from 'lucide-react';
+import { formatDuration } from '@/lib/recipe-duration';
 import type { Step } from '@/types/recipe';
 
 interface RecipeStepsListProps {
@@ -17,21 +19,26 @@ export function RecipeStepsList({ steps }: RecipeStepsListProps) {
   }
 
   return (
-    <ol className="flex flex-col gap-6">
-      {sorted.map((step, index) => (
-        <li key={step.order} className="flex items-start gap-3">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 font-sans text-sm text-primary">
-            {index + 1}
-          </span>
-          <div className="min-w-0 flex-1 space-y-1">
-            {(step.title || (step.duration_minutes != null && step.duration_minutes > 0)) && <div className="flex flex-wrap items-baseline justify-between gap-2">
-              {step.title && <h3 className="font-semibold">{step.title}</h3>}
-              {step.duration_minutes != null && step.duration_minutes > 0 && <span className="text-sm tabular-nums text-muted-foreground">{step.duration_minutes} min</span>}
-            </div>}
-            <p className="text-base leading-relaxed text-foreground">{step.text}</p>
-          </div>
-        </li>
-      ))}
+    <ol className="divide-y divide-border">
+      {sorted.map((step, index) => {
+        const duration = formatDuration(step.duration_minutes);
+        return (
+          <li key={step.order} className="flex items-start gap-3 py-5 first:pt-1 last:pb-0">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 font-sans text-sm text-primary">
+              {index + 1}
+            </span>
+            <div className="min-w-0 flex-1 space-y-2 [overflow-wrap:anywhere]">
+              {(step.title || duration) && <div className="flex flex-wrap items-center justify-between gap-2">
+                {step.title && <h3 className="text-lg font-semibold leading-snug">{step.title}</h3>}
+                {duration && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-sm font-medium tabular-nums text-primary">
+                  <Clock className="size-3.5" aria-hidden="true" />{duration}
+                </span>}
+              </div>}
+              <p className="text-base leading-relaxed text-foreground">{step.text}</p>
+            </div>
+          </li>
+        );
+      })}
     </ol>
   );
 }

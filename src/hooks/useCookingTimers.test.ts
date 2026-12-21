@@ -1,6 +1,6 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { useCookingTimers, findActiveStepTimer, type CookingTimer } from './useCookingTimers';
+import { formatTimer, useCookingTimers, findActiveStepTimer, type CookingTimer } from './useCookingTimers';
 
 describe('useCookingTimers', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -47,6 +47,42 @@ describe('useCookingTimers', () => {
     expect(result.current.timers[0].remaining).toBe(360);
     act(() => result.current.toggleTimer(id));
     expect(result.current.timers[0].running).toBe(true);
+  });
+
+  it('recalcule au réveil et ne sonne qu’une fois même après deux événements', () => {
+    const onTimerDone = vi.fn();
+    const { result } = renderHook(() => useCookingTimers({ onTimerDone }));
+    act(() => result.current.addTimer('Four', 90, 1));
+    act(() => {
+      vi.setSystemTime(Date.now() + 70_000);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(result.current.timers[0].remaining).toBe(20);
+    act(() => {
+      vi.setSystemTime(Date.now() + 21_000);
+      window.dispatchEvent(new Event('pageshow'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(result.current.timers[0].done).toBe(true);
+    expect(onTimerDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('respecte une pause pendant la suspension et reprend au bon instant', () => {
+    const { result } = renderHook(() => useCookingTimers());
+    act(() => result.current.addTimer('Pause', 10, 0));
+    const { id } = result.current.timers[0];
+    act(() => { vi.advanceTimersByTime(2500); result.current.toggleTimer(id); });
+    act(() => { vi.setSystemTime(Date.now() + 60_000); result.current.toggleTimer(id); });
+    act(() => vi.advanceTimersByTime(7000));
+    expect(result.current.timers[0].remaining).toBe(1);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(result.current.timers[0].done).toBe(true);
+  });
+
+  it('distingue les heures des minutes', () => {
+    expect(formatTimer(3599)).toBe('59:59');
+    expect(formatTimer(3600)).toBe('1:00:00');
+    expect(formatTimer(86400)).toBe('24:00:00');
   });
 
   it('retire un minuteur', () => {

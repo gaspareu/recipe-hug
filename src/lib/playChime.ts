@@ -6,6 +6,8 @@
  * navigateur bloque l'audio sans interaction préalable.
  */
 export function playChime(): void {
+  // Retour tactile facultatif sur les appareils compatibles.
+  try { navigator.vibrate?.([90, 90, 90]); } catch { /* Continuer avec le son. */ }
   try {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;

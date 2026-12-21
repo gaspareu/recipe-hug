@@ -17,21 +17,8 @@ function setup(steps: Step[], onChange = vi.fn()) {
   return { onChange };
 }
 
-/**
- * Retourne les boutons de suppression (Trash2) en les distinguant
- * des boutons up/down (qui ont un aria-label) et du bouton "Ajouter"
- * (qui contient du texte visible "Ajouter").
- * Les boutons Trash2 n'ont ni aria-label ni texte visible, uniquement une SVG.
- */
 function getDeleteButtons(): HTMLElement[] {
-  return screen
-    .getAllByRole("button")
-    .filter(
-      (btn) =>
-        btn.querySelector("svg") !== null &&
-        !btn.getAttribute("aria-label") &&
-        !btn.textContent?.trim(),
-    );
+  return screen.getAllByRole("button", { name: /Supprimer l'étape/i });
 }
 
 // ──────────────────────────────────────────────────────────
@@ -301,4 +288,24 @@ describe("StepsEditor — placeholders", () => {
     setup(makeSteps("A", "B", "C"));
     expect(screen.getAllByRole("textbox")).toHaveLength(3);
   });
+});
+
+it("modifie et supprime la bonne étape après un import non trié", () => {
+  const { onChange } = setup([{ order: 2, text: "Cuire" }, { order: 1, text: "Mélanger" }]);
+  fireEvent.change(screen.getByLabelText("Description de l'étape 1"), { target: { value: "Fouetter" } });
+  expect(onChange).toHaveBeenLastCalledWith(makeSteps("Fouetter", "Cuire"));
+  fireEvent.click(screen.getByRole("button", { name: "Supprimer l'étape 1" }));
+  expect(onChange).toHaveBeenLastCalledWith(makeSteps("Cuire"));
+});
+
+it("conserve les liens parallèles au déplacement et retire ceux qui pointent vers une étape supprimée", () => {
+  const { onChange } = setup([
+    { order: 1, text: "Cuire" },
+    { order: 2, text: "Fouetter", parallel_with: [1, 3] },
+    { order: 3, text: "Griller" },
+  ]);
+  fireEvent.click(screen.getAllByRole("button", { name: "Descendre l'étape" })[0]);
+  expect(onChange.mock.calls[0][0][0]).toMatchObject({ text: "Fouetter", order: 1, parallel_with: [2, 3] });
+  fireEvent.click(screen.getByRole("button", { name: "Supprimer l'étape 1" }));
+  expect(onChange.mock.calls[1][0][0]).toMatchObject({ text: "Fouetter", order: 1, parallel_with: [2] });
 });
