@@ -25,6 +25,7 @@ describe('error-monitoring', () => {
     const { redactSentryEvent } = await import('./error-monitoring');
     const event = redactSentryEvent({
       type: 'error',
+      message: 'secret',
       user: { id: 'user-id' },
       request: { data: 'message privé' },
       breadcrumbs: [{ message: 'recette privée' }],
@@ -32,13 +33,17 @@ describe('error-monitoring', () => {
       contexts: { device: { name: 'iPhone' } },
       transaction: '/recipes/secret-id',
       exception: {
-        values: [{ type: 'TypeError', value: 'email@example.test', stacktrace: { frames: [{ vars: { password: 'secret' } }] } }],
+        values: [{ type: 'TypeError', value: 'email@example.test', stacktrace: { frames: [
+          { filename: '/recipes/secret', abs_path: '/auth#secret', vars: { password: 'secret' } },
+          { filename: window.location.origin + '/assets/index-abc.js?secret', lineno: 5 },
+        ] } }],
       },
     } as unknown as Parameters<typeof redactSentryEvent>[0]);
 
     expect(event).toMatchObject({
-      exception: { values: [{ type: 'TypeError', value: 'Message d’erreur masqué par recipe-hug', stacktrace: { frames: [{ vars: undefined }] } }] },
+      exception: { values: [{ type: 'TypeError', value: 'Message d’erreur masqué par recipe-hug', stacktrace: { frames: [{}, { filename: window.location.origin + '/assets/index-abc.js', lineno: 5 }] } }] },
     });
+    expect(JSON.stringify(event)).not.toContain('secret');
     expect(event.user).toBeUndefined();
     expect(event.request).toBeUndefined();
     expect(event.breadcrumbs).toBeUndefined();
