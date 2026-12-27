@@ -52,7 +52,7 @@ import {
   verifyConfirmation,
 } from "../_shared/cookidoo/adaptation.ts";
 import { boundedCookidooFetch } from "../_shared/cookidoo/operation.ts";
-import { assertUnchanged, isNewEmptyDestination, checkpoint, resumeMetadata, resumeStage, type Checkpoint } from "../_shared/cookidoo/recovery.ts";
+import { matchesInterruptedJob, assertUnchanged, isNewEmptyDestination, checkpoint, resumeMetadata, resumeStage, type Checkpoint } from "../_shared/cookidoo/recovery.ts";
 import { verifyReadback } from "../_shared/cookidoo/readback.ts";
 
 initializeEdgeErrorMonitoring();
@@ -478,14 +478,15 @@ serve(async (req) => {
     }
     if (action === "acknowledge_absent") {
       if (
-        !job || job.status !== "unknown" || (body.job_id && body.job_id !== job.id) || body.confirmed_absent !== true
+        !matchesInterruptedJob(job, body.job_id) || body.confirmed_absent !== true
       ) return fail("result_unknown");
-      const { error } = await admin.from("cookidoo_exports").update({
+      const { data: confirmed, error } = await admin.from("cookidoo_exports").update({
         status: "failed",
         error_code: "absence_confirmed",
         finished_at: new Date().toISOString(),
-      }).eq("id", job.id).eq("status", "unknown");
+      }).eq("id", job.id).eq("user_id", user.id).eq("status", "unknown").select("id").maybeSingle();
       if (error) return fail("service_unavailable");
+      if (!confirmed) return fail("result_unknown");
       return json({ ok: true });
     }
     const { data: creds, error: credsError } = await client.from(
@@ -639,8 +640,8 @@ serve(async (req) => {
     }
 
     if (action === "check") {
-      if (!job || job.status !== "unknown" || !job.cookidoo_recipe_id ||
-        !job.expected_payload || (body.job_id && body.job_id !== job.id)) return fail("result_unknown");
+      if (!matchesInterruptedJob(job, body.job_id) || !job.cookidoo_recipe_id ||
+        !job.expected_payload) return fail("result_unknown");
       return await recover(job, body.automatic === true) ? json({ ok: true }) : fail("result_unknown");
     }
     const adaptation = stored as AdaptationRow | null;

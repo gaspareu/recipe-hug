@@ -1,6 +1,6 @@
 import { assertEquals, assertRejects } from "https://deno.land/std@0.168.0/testing/asserts.ts";
 import { mapRecipeToCookidoo } from "./mapper.ts";
-import { assertUnchanged, isNewEmptyDestination, checkpoint, resumeMetadata, resumeStage } from "./recovery.ts";
+import { matchesInterruptedJob, assertUnchanged, isNewEmptyDestination, checkpoint, resumeMetadata, resumeStage } from "./recovery.ts";
 import { fillRecipe } from "./client.ts";
 
 const payload = mapRecipeToCookidoo({
@@ -50,4 +50,14 @@ Deno.test("reprise : une modification entre le contrôle et le PATCH bloque l’
   await assertRejects(() => assertUnchanged("metadata_times", payload, { ...payload, totalTime: 50 }), Error, "remote_changed");
   assertEquals(isNewEmptyDestination(empty, payload.name), true);
   assertEquals(isNewEmptyDestination(payload, payload.name), false);
+});
+
+Deno.test("reprise et confirmation d’absence exigent l’envoi interrompu désigné", () => {
+  const job = { id: "courant", status: "unknown" };
+  for (const id of [undefined, null, "", false, 0, "ancien"]) {
+    assertEquals(matchesInterruptedJob(job, id), false);
+  }
+  assertEquals(matchesInterruptedJob(null, "courant"), false);
+  assertEquals(matchesInterruptedJob({ ...job, status: "pending" }, "courant"), false);
+  assertEquals(matchesInterruptedJob(job, "courant"), true);
 });

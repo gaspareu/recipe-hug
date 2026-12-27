@@ -63,6 +63,8 @@ export default defineConfig(() => ({
         skipWaiting: false,
         clientsClaim: false,
         globPatterns: ["**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}"],
+        importScripts: ["/clear-legacy-api-cache.js"],
+        // Les réponses Supabase dépendent du compte et ne doivent pas être partagées hors ligne.
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -78,15 +80,6 @@ export default defineConfig(() => ({
             options: {
               cacheName: "gstatic-fonts-cache",
               expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "supabase-api-cache",
-              networkTimeoutSeconds: 10,
-              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 },
             },
           },
         ],

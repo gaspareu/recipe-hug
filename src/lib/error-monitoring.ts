@@ -23,8 +23,22 @@ export function safeRouteName(pathname: string): string {
   return knownRoutes.has(pathname) ? pathname : 'unknown';
 }
 
+// Les URL de page peuvent contenir un identifiant ou un fragment OAuth.
+function assetUrl(filename?: string): string | undefined {
+  if (!filename) return;
+  try {
+    const url = new URL(filename, window.location.origin);
+    if (url.origin === window.location.origin && /^\/assets\/[\w-]+\.js$/.test(url.pathname)) {
+      return url.origin + url.pathname;
+    }
+  } catch {
+    // Ignorer les emplacements non reconnus.
+  }
+}
+
 /** Retire tout contexte susceptible de contenir une conversation ou une donnée utilisateur. */
 export function redactSentryEvent(event: Parameters<NonNullable<Parameters<typeof Sentry.init>[0]['beforeSend']>>[0]) {
+  event.message = undefined;
   event.user = undefined;
   event.request = undefined;
   event.breadcrumbs = undefined;
@@ -40,8 +54,9 @@ export function redactSentryEvent(event: Parameters<NonNullable<Parameters<typeo
       mechanism: exception.mechanism,
       stacktrace: exception.stacktrace
         ? {
-            ...exception.stacktrace,
-            frames: exception.stacktrace.frames?.map((frame) => ({ ...frame, vars: undefined })),
+            frames: exception.stacktrace.frames?.map(({ filename, lineno, colno, in_app }) => ({
+              filename: assetUrl(filename), lineno, colno, in_app,
+            })),
           }
         : undefined,
     }));
