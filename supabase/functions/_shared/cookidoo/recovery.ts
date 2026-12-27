@@ -96,3 +96,10 @@ export function isNewEmptyDestination(remote: unknown, title: string) {
   const data = fields(remote);
   return data.name === title && data.ingredients.length === 0 && data.instructions.length === 0;
 }
+
+/** Ne jamais appliquer une demande ancienne ou incomplète au dernier envoi par défaut. */
+export function matchesInterruptedJob<T extends { id: string; status: string }>(
+  job: T | null, requestedId: unknown,
+): job is T & { status: "unknown" } {
+  return job?.status === "unknown" && requestedId === job.id;
+}
