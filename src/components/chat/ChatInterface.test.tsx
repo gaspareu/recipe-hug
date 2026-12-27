@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
 // --- mocks hoistés ---
@@ -14,20 +14,28 @@ vi.mock("react-router-dom", () => ({
   useNavigate: () => vi.fn(),
 }));
 
+const voice = vi.hoisted(() => ({
+  send: vi.fn(), append: vi.fn(), start: vi.fn(), speak: vi.fn(), enabled: false, speaking: false,
+}));
+
 vi.mock("@/hooks/useVoiceMode", () => ({
-  useVoiceMode: () => ({
-    voiceEnabled: false,
-    isSpeaking: false,
-    isListening: false,
-    isConnecting: false,
-    toggleVoice: vi.fn(),
-    speak: vi.fn(),
-    stopSpeaking: vi.fn(),
-    startListening: vi.fn(),
-    stopListening: vi.fn(),
-    enableAndListen: vi.fn(),
-    partialTranscript: "",
-  }),
+  useVoiceMode: (send: typeof voice.send, append: typeof voice.append) => {
+    voice.send = send;
+    voice.append = append;
+    return {
+      voiceEnabled: voice.enabled,
+      isSpeaking: voice.speaking,
+      isListening: false,
+      isConnecting: false,
+      toggleVoice: vi.fn(),
+      speak: voice.speak,
+      stopSpeaking: vi.fn(),
+      startListening: voice.start,
+      stopListening: vi.fn(),
+      enableAndListen: vi.fn(),
+      partialTranscript: "",
+    };
+  },
 }));
 
 vi.mock("@/components/ui/sonner", () => ({ toast: vi.fn() }));
@@ -728,4 +736,37 @@ it.each(['interrupted', 'failed'] as const)('permet de relancer un tour %s en co
   fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
   expect(regenerateResponse).toHaveBeenCalledOnce();
   expect(draft).toHaveValue('Mon brouillon');
+});
+
+it('ajoute la dictée au brouillon sans envoyer', () => {
+  const sendMessage = vi.fn();
+  render(<ChatInterface {...defaultProps} sendMessage={sendMessage} />);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Avec' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Continuer la dictée' }));
+  act(() => { voice.append('du sel'); });
+  expect(screen.getByRole('textbox')).toHaveValue('Avec du sel');
+  expect(sendMessage).not.toHaveBeenCalled();
+});
+
+it('lit seulement la nouvelle réponse et ouvre le micro pendant la lecture', () => {
+  voice.enabled = true;
+  voice.start.mockClear();
+  voice.speak.mockClear();
+  try {
+    const props = { ...defaultProps, messages: [makeMessage({ role: 'assistant' })] };
+    const { rerender } = render(<ChatInterface {...props} />);
+    expect(voice.speak).not.toHaveBeenCalled();
+    act(() => { voice.send('Combien de sel ?'); });
+    const messages = [...props.messages, makeMessage({ id: '2', role: 'assistant', content: 'Une pincée.' })];
+    rerender(<ChatInterface {...props} messages={messages} />);
+    expect(voice.speak).toHaveBeenCalledWith('Une pincée.');
+    voice.speaking = true;
+    rerender(<ChatInterface {...props} messages={messages} />);
+    expect(voice.start).toHaveBeenCalledTimes(1);
+    voice.speaking = false;
+    rerender(<ChatInterface {...props} messages={messages} />);
+    expect(voice.start).toHaveBeenCalledTimes(1);
+  } finally {
+    voice.enabled = voice.speaking = false;
+  }
 });

@@ -1,7 +1,7 @@
 import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, useId } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
-import { Plus, Mic, MicOff, ArrowUp, ArrowDown, X, Camera, Image, Copy, RotateCw, Square } from 'lucide-react';
+import { Plus, Mic, AudioLines, PhoneOff, ArrowUp, ArrowDown, X, Camera, Image, Copy, RotateCw, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -110,7 +110,7 @@ export function ChatInterface({
   const imageReadRef = useRef<FileReader | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const lastMessageRef = useRef<string>('');
+  const pendingVoiceTurn = useRef(false);
   const shouldAutoScrollRef = useRef(true);
   const [following, setFollowing] = useState(true);
   const hasConversation = messages.length > 1;
@@ -140,6 +140,7 @@ export function ChatInterface({
     if (text.trim()) {
       shouldAutoScrollRef.current = true;
       setFollowing(true);
+      pendingVoiceTurn.current = true;
       sendMessage(text);
     }
   }, [sendMessage]);
@@ -148,7 +149,25 @@ export function ChatInterface({
     voiceEnabled, isSpeaking, isListening, isConnecting,
     toggleVoice, speak, stopSpeaking, startListening, stopListening,
     enableAndListen, partialTranscript,
-  } = useVoiceMode(handleVoiceTranscript);
+  } = useVoiceMode(handleVoiceTranscript, appendDictation);
+
+  function appendDictation(text: string) {
+    setInput(previous => [previous.trimEnd(), text.trim()].filter(Boolean).join(' '));
+  }
+
+  const recording = isListening || isConnecting;
+  const finishDictation = () => {
+    if (partialTranscript) appendDictation(partialTranscript);
+    stopListening();
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  const wasSpeaking = useRef(false);
+  useEffect(() => {
+    const started = !wasSpeaking.current && isSpeaking;
+    wasSpeaking.current = isSpeaking;
+    if (started && voiceEnabled && !recording && !isStreaming && !document.hidden) void startListening();
+  }, [isSpeaking, voiceEnabled, recording, isStreaming, startListening]);
 
   // Démarrage automatique de l'écoute (mode cuisine : le micro ouvre le chat
   // déjà à l'écoute). Déclenché une seule fois au montage.
@@ -194,13 +213,17 @@ export function ChatInterface({
   // Auto-speak new assistant messages
   useEffect(() => {
     const last = messages[messages.length - 1];
-    if (!last?.delivery && shouldSpeakMessage(last, { voiceEnabled, isStreaming, lastSpokenContent: lastMessageRef.current })) {
-      lastMessageRef.current = last.content;
+    if (!voiceEnabled) pendingVoiceTurn.current = false;
+    if (pendingVoiceTurn.current && !last?.delivery && shouldSpeakMessage(last, { voiceEnabled, isStreaming, lastSpokenContent: '' })) {
+      pendingVoiceTurn.current = false;
       speak(last.content);
     }
   }, [messages, isStreaming, voiceEnabled, speak]);
 
   const sendAndFollow = (text: string, image?: string) => {
+    if (recording) stopListening();
+    if (isSpeaking) stopSpeaking();
+    pendingVoiceTurn.current = voiceEnabled;
     resumeFollowing();
     sendMessage(text, image);
   };
@@ -302,6 +325,12 @@ export function ChatInterface({
   const processingAriaLabel = processingLabel.replace(/\.\.\.$/, '');
   const showProcessingIndicator = isSavingRecipe || Boolean(toolActivity) || showThinkingIndicator;
   const hasDraft = Boolean(input.trim() || selectedImage);
+  const actionLabel = isStreaming ? 'Arrêter la génération'
+    : isConnecting ? 'Annuler la connexion'
+    : isListening ? voiceEnabled ? "Suspendre l’écoute" : 'Terminer la dictée'
+    : hasDraft ? 'Envoyer le message'
+    : isSpeaking ? 'Interrompre et parler'
+    : voiceEnabled ? 'Reprendre l’écoute' : 'Dicter un message';
   const showSuggestions = activeSuggestions.length > 0 && !isStreaming;
   const suggestionButtons = showSuggestions && (hasConversation || !welcomeSuggestionsDismissed) ? (
     <div className="flex flex-wrap gap-2" data-no-swipe-nav data-testid="chat-suggestions" role="group" aria-label="Suggestions">
@@ -457,7 +486,7 @@ export function ChatInterface({
 
               {suggestionButtons}
 
-              {isListening && partialTranscript && (
+              {voiceEnabled && isListening && partialTranscript && (
                 <div className="flex justify-end">
                   <div className="bg-muted/50 rounded-3xl px-4 py-3 max-w-[85%]">
                     <p className="text-sm italic text-muted-foreground">{partialTranscript}...</p>
@@ -500,7 +529,7 @@ export function ChatInterface({
               sur une rangée dédiée, comme dans les composeurs mobiles natifs. */}
           <textarea
             ref={inputRef}
-            value={input}
+            value={!voiceEnabled && isListening && partialTranscript ? [input, partialTranscript].filter(Boolean).join(' ') : input}
             onFocus={() => setWelcomeSuggestionsDismissed(true)}
             onChange={e => {
               setWelcomeSuggestionsDismissed(true);
@@ -516,7 +545,7 @@ export function ChatInterface({
             enterKeyHint={isMobileInput ? 'enter' : 'send'}
             className="block max-h-[120px] min-h-11 w-full resize-none overflow-y-auto border-0 bg-transparent px-1 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             rows={1}
-            disabled={isListening}
+            disabled={recording}
           />
           <p id={keyboardHelpId} className="sr-only">
             {isMobileInput ? 'Retour pour une nouvelle ligne. Utilisez le bouton Envoyer pour envoyer le message.' : 'Entrée pour envoyer. Majuscule et Entrée pour une nouvelle ligne.'}
@@ -530,7 +559,7 @@ export function ChatInterface({
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <PopoverTrigger asChild>
-                      <Button type="button" size="icon" variant="outline" aria-label="Ajouter une pièce jointe" aria-haspopup="true" className="shrink-0 rounded-full" disabled={isListening}>
+                      <Button type="button" size="icon" variant="outline" aria-label="Ajouter une pièce jointe" aria-haspopup="true" className="shrink-0 rounded-full" disabled={recording}>
                         <Plus className="h-5 w-5 text-foreground" aria-hidden="true" />
                       </Button>
                     </PopoverTrigger>
@@ -556,33 +585,46 @@ export function ChatInterface({
               </Popover>
             </TooltipProvider>
 
-            {/* Une cible stable évite de déplacer le focus lors du changement d'action. */}
+            {voiceEnabled ? (
+              <Button type="button" size="icon" variant="destructive" className="shrink-0 rounded-full"
+                aria-label="Quitter le mode vocal" title="Quitter le mode vocal" onClick={toggleVoice}>
+                <PhoneOff aria-hidden="true" />
+              </Button>
+            ) : !isStreaming && hasDraft && !recording ? (
+              <Button type="button" size="icon" variant="ghost" className="shrink-0 rounded-full"
+                aria-label="Continuer la dictée" onClick={() => void startListening()}>
+                <Mic aria-hidden="true" />
+              </Button>
+            ) : null}
             <Button
-              size="icon"
-              variant={isStreaming || hasDraft || isListening ? "default" : "ghost"}
-              type="button"
+              size="icon" type="button" className="shrink-0 rounded-full"
+              variant={isStreaming || hasDraft || recording ? 'default' : 'ghost'}
               onPointerDown={event => {
-                // L'envoi et l'arrêt ne doivent pas voler le focus au brouillon.
                 if (isStreaming || hasDraft) event.preventDefault();
               }}
               onClick={() => {
                 if (isStreaming) { stopGeneration?.(); return; }
+                if (recording) { if (voiceEnabled) stopListening(); else finishDictation(); return; }
                 if (hasDraft) { handleSubmit(); return; }
-                if (!voiceEnabled) enableAndListen();
-                else if (isListening) stopListening();
-                else startListening();
+                if (isSpeaking) { stopSpeaking(); return; }
+                void startListening();
               }}
-              disabled={isStreaming ? !stopGeneration : isConnecting}
-              className="shrink-0 rounded-full"
-              title={isStreaming ? 'Arrêter la génération' : hasDraft ? 'Envoyer' : isConnecting ? 'Connexion...' : isListening ? "Arrêter l'écoute" : 'Dicter'}
-              aria-label={isStreaming ? 'Arrêter la génération' : hasDraft ? 'Envoyer le message' : isConnecting ? 'Connexion en cours...' : isListening ? "Arrêter l'écoute" : 'Dicter un message'}
-              aria-pressed={!isStreaming && !hasDraft ? isListening : undefined}
+              disabled={isStreaming && !stopGeneration}
+              title={actionLabel === 'Dicter un message' ? 'Dicter' : actionLabel === 'Envoyer le message' ? 'Envoyer' : actionLabel}
+              aria-label={actionLabel}
+              aria-pressed={!isStreaming && (!hasDraft || recording) ? recording : undefined}
             >
-              {isStreaming ? <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                : hasDraft ? <ArrowUp className="h-5 w-5" aria-hidden="true" />
-                : isListening ? <SoundWaveIndicator />
-                : <Mic className="h-5 w-5" aria-hidden="true" />}
+              {isStreaming || isSpeaking && !hasDraft ? <Square className="h-4 w-4 fill-current" aria-hidden="true" />
+                : recording ? <SoundWaveIndicator />
+                : hasDraft ? <ArrowUp aria-hidden="true" />
+                : <Mic aria-hidden="true" />}
             </Button>
+            {!voiceEnabled && !isStreaming && !recording && !hasDraft && (
+              <Button type="button" size="icon" className="shrink-0 rounded-full"
+                title="Mode vocal" aria-label="Démarrer le mode vocal" onClick={enableAndListen}>
+                <AudioLines aria-hidden="true" />
+              </Button>
+            )}
           </div>
         </div>
 
@@ -598,30 +640,19 @@ export function ChatInterface({
             >
               <button onClick={stopSpeaking} className="min-h-11 text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10">
                 <SoundWaveIndicator className="h-4" barCount={5} />
-                <span>Chef parle... (cliquez pour arrêter)</span>
+                <span>{isListening ? 'Chef parle · Parlez ou touchez pour interrompre' : 'Chef parle · Touchez pour interrompre'}</span>
               </button>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Indicateur de mode vocal activé (hors écoute/lecture) */}
-        <AnimatePresence>
-          {voiceEnabled && !isSpeaking && !isListening && (
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-              transition={{ duration: prefersReducedMotion ? 0 : 0.3, ease: 'easeInOut' }}
-              className="mt-3 flex items-center justify-center"
-            >
-              <button onClick={toggleVoice} className="min-h-11 text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted" title="Désactiver le mode vocal" aria-label="Désactiver le mode vocal" aria-pressed={true}>
-                <Mic className="h-3.5 w-3.5" />
-                <span>Mode vocal activé</span>
-                <MicOff className="h-3.5 w-3.5" />
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {(recording || voiceEnabled) && !isSpeaking && (
+          <p role="status" className="mt-2 text-center text-xs text-muted-foreground">
+            {isConnecting ? 'Connexion au micro…' : isListening
+              ? voiceEnabled ? 'Je vous écoute…' : 'Dictée en cours · Touchez les ondes pour terminer'
+              : isStreaming ? 'Préparation de la réponse…' : 'Mode vocal en pause · Touchez le micro pour reprendre'}
+          </p>
+        )}
       </div>
     </div>
   );

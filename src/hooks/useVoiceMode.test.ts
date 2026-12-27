@@ -140,7 +140,7 @@ describe('useVoiceMode', () => {
     expect(scribeConnect).toHaveBeenCalledTimes(1);
     expect(scribeConnect).toHaveBeenCalledWith(expect.objectContaining({ enableLogging: true }));
     expect(capturedScribeOptions).toMatchObject({
-      modelId: 'scribe_v2_realtime',
+      modelId: 'scribe_v3_live',
       languageCode: 'fr',
       noVerbatim: true,
     });
@@ -256,6 +256,22 @@ describe('useVoiceMode', () => {
     expect(scribeDisconnect).toHaveBeenCalledTimes(1);
   });
 
+  it('garde la dictée ouverte entre deux phrases sans envoyer de message', async () => {
+    installGetUserMedia([makeTrack()]);
+    const send = vi.fn();
+    const append = vi.fn();
+    const { result } = renderHook(() => useVoiceMode(send, append));
+    await act(async () => { await result.current.startListening(); });
+    scribeDisconnect.mockClear();
+    act(() => {
+      capturedScribeOptions?.onCommittedTranscript?.({ text: 'Du sel.' });
+      capturedScribeOptions?.onCommittedTranscript?.({ text: 'Du poivre.' });
+    });
+    expect(append.mock.calls).toEqual([['Du sel.'], ['Du poivre.']]);
+    expect(send).not.toHaveBeenCalled();
+    expect(scribeDisconnect).not.toHaveBeenCalled();
+  });
+
   it('déclenche onTranscript et arrête l\'écoute quand Scribe valide une transcription', async () => {
     installGetUserMedia([makeTrack()]);
     const onTranscript = vi.fn();
@@ -353,6 +369,46 @@ describe('useVoiceMode', () => {
     // Le markdown doit être retiré avant l'envoi à ElevenLabs.
     expect(JSON.parse(init.body as string).text).toBe('Bonjour le monde');
     expect(result.current.isSpeaking).toBe(true);
+  });
+
+  it('garde le micro pendant une longue lecture et ignore son écho validé après la fin', async () => {
+    vi.useFakeTimers();
+    installGetUserMedia([makeTrack()]);
+    const send = vi.fn();
+    const audio = new FakeAudio('blob:mock');
+    vi.stubGlobal('Audio', class { constructor() { return audio; } });
+    const { result } = renderHook(() => useVoiceMode(send));
+    act(() => result.current.toggleVoice());
+    await act(async () => { await result.current.startListening(); });
+    act(() => capturedScribeOptions?.onSessionStarted?.());
+    await act(async () => { await result.current.speak('Ajoutez le sel.'); });
+    act(() => vi.advanceTimersByTime(35_000));
+    expect(result.current.isListening).toBe(true);
+    act(() => capturedScribeOptions?.onPartialTranscript?.({ text: 'Ajoutez' }));
+    act(() => audio.onended?.());
+    expect(result.current.isSpeaking).toBe(false);
+    act(() => capturedScribeOptions?.onCommittedTranscript?.({ text: 'Ajoutez le sel.' }));
+    expect(send).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(result.current.isListening).toBe(false);
+  });
+
+  it('ignore l’écho et coupe la lecture dès les premiers mots de l’utilisateur', async () => {
+    installGetUserMedia([makeTrack()]);
+    const send = vi.fn();
+    const { result } = renderHook(() => useVoiceMode(send));
+    act(() => result.current.toggleVoice());
+    await act(async () => { await result.current.startListening(); });
+    act(() => capturedScribeOptions?.onSessionStarted?.());
+    await act(async () => { await result.current.speak('Ajoutez le sel.'); });
+    await waitFor(() => expect(audioPlay).toHaveBeenCalled());
+    act(() => capturedScribeOptions?.onPartialTranscript?.({ text: 'ajoutez le sel' }));
+    expect(result.current.isSpeaking).toBe(true);
+    act(() => capturedScribeOptions?.onPartialTranscript?.({ text: 'Attends' }));
+    expect(result.current.isSpeaking).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    act(() => capturedScribeOptions?.onCommittedTranscript?.({ text: 'Attends combien ?' }));
+    expect(send).toHaveBeenCalledWith('Attends combien ?');
   });
 
   it('ne transmet pas au TTS les suggestions ni les actions internes de l’assistant', async () => {

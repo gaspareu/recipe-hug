@@ -1,3 +1,4 @@
+import { streamMp3 } from './streamMp3';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useScribe, CommitStrategy } from '@elevenlabs/react';
 
@@ -14,7 +15,7 @@ const SCRIBE_INACTIVITY_TIMEOUT_MS = 30_000;
 const TTS_TIMEOUT_MS = 20_000;
 const SCRIBE_KEYTERMS = ['recette', 'ingrédients', 'cuisson', 'pétrir', 'mijoter', 'enfourner'];
 
-export function useVoiceMode(onTranscript?: (text: string) => void) {
+export function useVoiceMode(onTranscript?: (text: string) => void, onDictation?: (text: string) => void) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
@@ -22,6 +23,8 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
 
   const mountedRef = useRef(true);
   const onTranscriptRef = useRef(onTranscript);
+  const dictationRef = useRef(onDictation);
+  const attemptId = useRef(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioQueueRef = useRef<string[]>([]);
   const isPlayingRef = useRef(false);
@@ -36,7 +39,8 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
 
   useEffect(() => {
     onTranscriptRef.current = onTranscript;
-  }, [onTranscript]);
+    dictationRef.current = voiceEnabled ? undefined : onDictation;
+  }, [onTranscript, onDictation, voiceEnabled]);
 
   const clearScribeConnectionTimeout = useCallback(() => {
     if (scribeConnectionTimeoutRef.current) {
@@ -86,6 +90,7 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
 
   const armScribeInactivityTimeout = useCallback(() => {
     clearScribeInactivityTimeout();
+    if (isPlayingRef.current) return;
     scribeInactivityTimeoutRef.current = setTimeout(() => {
       if (!acceptScribeEventsRef.current) return;
       acceptScribeEventsRef.current = false;
@@ -95,8 +100,39 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
     }, SCRIBE_INACTIVITY_TIMEOUT_MS);
   }, [clearScribeInactivityTimeout, resetListeningState]);
 
+  useEffect(() => {
+    if (isListening) armScribeInactivityTimeout();
+  }, [isListening, isSpeaking, armScribeInactivityTimeout]);
+
+  const stopSpeaking = useCallback(() => {
+    playbackGenerationRef.current += 1;
+    ttsAbortRef.current?.abort();
+    ttsAbortRef.current = null;
+    audioQueueRef.current = [];
+    if (audioRef.current) {
+      audioRef.current.pause();
+      URL.revokeObjectURL(audioRef.current.src);
+      audioRef.current = null;
+    }
+    isPlayingRef.current = false;
+    if (mountedRef.current) setIsSpeaking(false);
+  }, []);
+
+  const spokenChunk = useRef('');
+  // Scribe peut valider un écho après la fin du fragment qui l’a produit.
+  const echoSegment = useRef('');
+  const isEcho = (text: string, final = false) => {
+    const normalize = (value: string) => value.toLocaleLowerCase('fr').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const phrase = normalize(text);
+    const current = isPlayingRef.current ? normalize(spokenChunk.current) : '';
+    const candidate = current.includes(phrase) ? current : echoSegment.current;
+    const matches = Boolean(candidate && candidate.includes(phrase));
+    echoSegment.current = matches && !final ? candidate : '';
+    return matches;
+  };
+
   const scribe = useScribe({
-    modelId: 'scribe_v2_realtime',
+    modelId: 'scribe_v3_live',
     languageCode: 'fr',
     keyterms: SCRIBE_KEYTERMS,
     noVerbatim: true,
@@ -109,10 +145,22 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
       setIsListening(true);
       armScribeInactivityTimeout();
     },
-    onPartialTranscript: armScribeInactivityTimeout,
+    onPartialTranscript: ({ text }) => {
+      if (!acceptScribeEventsRef.current) return;
+      armScribeInactivityTimeout();
+      if (!isEcho(text) && isPlayingRef.current && text.trim().length >= 3) stopSpeaking();
+    },
     onCommittedTranscript: (data) => {
       if (!acceptScribeEventsRef.current) return;
-      if (data.text) onTranscriptRef.current?.(data.text);
+      const text = data.text?.trim();
+      if (!text || isEcho(text, true)) return;
+      if (isPlayingRef.current) stopSpeaking();
+      if (dictationRef.current) {
+        dictationRef.current(text);
+        armScribeInactivityTimeout();
+        return;
+      }
+      onTranscriptRef.current?.(text);
       stopListening();
     },
     onError: handleScribeError,
@@ -160,6 +208,7 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
     ttsAbortRef.current = controller;
+    spokenChunk.current = text;
     isPlayingRef.current = true;
     setIsSpeaking(true);
     let audioUrl: string | null = null;
@@ -187,10 +236,12 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
 
       if (!response.ok) throw new Error(`TTS failed: ${response.status}`);
 
-      const audioBlob = await response.blob();
+      const source = response.body && typeof MediaSource !== 'undefined' && MediaSource.isTypeSupported('audio/mpeg')
+        ? new MediaSource() : null;
+      const media = source ?? await response.blob();
       if (controller.signal.aborted || generation !== playbackGenerationRef.current || !mountedRef.current) return;
 
-      audioUrl = URL.createObjectURL(audioBlob);
+      audioUrl = URL.createObjectURL(media);
       audio = new Audio(audioUrl);
       audioRef.current = audio;
 
@@ -202,11 +253,19 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
         finishPlayback(generation);
       };
       audio.onended = finishAudio;
-      audio.onerror = finishAudio;
+      audio.onerror = () => {
+        controller.abort();
+        finishAudio();
+      };
 
-      await audio.play();
+      if (source && response.body) {
+        await Promise.all([streamMp3(source, response.body, controller.signal), audio.play()]);
+      } else {
+        await audio.play();
+      }
     } catch (error) {
-      if (generation === playbackGenerationRef.current && mountedRef.current) {
+      controller.abort();
+      if (!audioSettled && generation === playbackGenerationRef.current && mountedRef.current) {
         console.error('TTS error:', error);
         audio?.pause();
         if (audioRef.current === audio) audioRef.current = null;
@@ -235,23 +294,11 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
     if (!isPlayingRef.current) void playNextInQueue();
   }, [voiceEnabled, playNextInQueue]);
 
-  const stopSpeaking = useCallback(() => {
-    playbackGenerationRef.current += 1;
-    ttsAbortRef.current?.abort();
-    ttsAbortRef.current = null;
-    audioQueueRef.current = [];
-    if (audioRef.current) {
-      audioRef.current.pause();
-      URL.revokeObjectURL(audioRef.current.src);
-      audioRef.current = null;
-    }
-    isPlayingRef.current = false;
-    if (mountedRef.current) setIsSpeaking(false);
-  }, []);
-
   // getUserMedia reste le premier appel asynchrone pour préserver le geste utilisateur.
   const doStartListening = useCallback(async () => {
     if (listeningAttemptRef.current || acceptScribeEventsRef.current) return;
+    echoSegment.current = '';
+    const id = ++attemptId.current;
     listeningAttemptRef.current = true;
     scribeRef.current?.clearTranscripts();
     setIsConnecting(true);
@@ -259,11 +306,11 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
     try {
       const permissionStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       permissionStream.getTracks().forEach((track) => track.stop());
-      if (!listeningAttemptRef.current) return;
+      if (id !== attemptId.current || !listeningAttemptRef.current) return;
 
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) throw new Error('Authentication required');
-      if (!listeningAttemptRef.current) return;
+      if (id !== attemptId.current || !listeningAttemptRef.current) return;
 
       const controller = new AbortController();
       scribeTokenAbortRef.current = controller;
@@ -289,7 +336,7 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
         ? data as Record<string, unknown>
         : null;
       if (typeof tokenData?.token !== 'string' || !tokenData.token) throw new Error('No token received');
-      if (!listeningAttemptRef.current) return;
+      if (id !== attemptId.current || !listeningAttemptRef.current) return;
 
       acceptScribeEventsRef.current = true;
       scribeConnectionTimeoutRef.current = setTimeout(() => {
@@ -311,6 +358,7 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
         },
       });
     } catch (error) {
+      if (id !== attemptId.current) return;
       const wasCancelled = !listeningAttemptRef.current;
       acceptScribeEventsRef.current = false;
       resetListeningState();
@@ -343,6 +391,7 @@ export function useVoiceMode(onTranscript?: (text: string) => void) {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      listeningAttemptRef.current = false;
       playbackGenerationRef.current += 1;
       ttsAbortRef.current?.abort();
       scribeTokenAbortRef.current?.abort();
