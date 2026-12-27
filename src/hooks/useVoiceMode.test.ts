@@ -123,6 +123,22 @@ describe('useVoiceMode', () => {
     vi.restoreAllMocks();
   });
 
+  it('coupe le micro en arrière-plan et ignore les transcriptions tardives', async () => {
+    installGetUserMedia([makeTrack()]);
+    const send = vi.fn();
+    const { result } = renderHook(() => useVoiceMode(send));
+    await act(async () => { await result.current.startListening(); });
+    act(() => capturedScribeOptions?.onSessionStarted?.());
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(result.current.isListening).toBe(false);
+    expect(scribeDisconnect).toHaveBeenCalled();
+    act(() => capturedScribeOptions?.onCommittedTranscript?.({ text: 'privé' }));
+    await act(async () => { await result.current.startListening(); });
+    expect(send).not.toHaveBeenCalled();
+    expect(scribeConnect).toHaveBeenCalledTimes(1);
+  });
+
   // --- STT : permission micro et connexion Scribe ---
 
   it('arrête les pistes du flux micro obtenu par getUserMedia (pas de captation orpheline)', async () => {

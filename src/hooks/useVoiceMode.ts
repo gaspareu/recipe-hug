@@ -75,18 +75,29 @@ export function useVoiceMode(onTranscript?: (text: string) => void, onDictation?
     resetListeningState();
   }, [resetListeningState]);
 
-  const handleScribeError = useCallback((error: Error | Event) => {
+  useEffect(() => {
+    const suspend = () => {
+      if (listeningAttemptRef.current || acceptScribeEventsRef.current) stopListening();
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) suspend();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', suspend);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', suspend);
+    };
+  }, [stopListening]);
+
+  const handleScribeError = useCallback(() => {
     if (!acceptScribeEventsRef.current) return;
-    console.error('Scribe error:', error);
+    console.error('Erreur de transcription vocale');
     acceptScribeEventsRef.current = false;
     scribeRef.current?.disconnect();
     resetListeningState();
     toast("La transcription vocale s'est interrompue. Réessaie dans un instant.");
   }, [resetListeningState]);
-
-  const handleScribeServiceError = useCallback((data: { error: string }) => {
-    handleScribeError(new Error(data.error));
-  }, [handleScribeError]);
 
   const armScribeInactivityTimeout = useCallback(() => {
     clearScribeInactivityTimeout();
@@ -164,18 +175,18 @@ export function useVoiceMode(onTranscript?: (text: string) => void, onDictation?
       stopListening();
     },
     onError: handleScribeError,
-    onAuthError: handleScribeServiceError,
-    onQuotaExceededError: handleScribeServiceError,
-    onCommitThrottledError: handleScribeServiceError,
-    onTranscriberError: handleScribeServiceError,
-    onUnacceptedTermsError: handleScribeServiceError,
-    onRateLimitedError: handleScribeServiceError,
-    onInputError: handleScribeServiceError,
-    onQueueOverflowError: handleScribeServiceError,
-    onResourceExhaustedError: handleScribeServiceError,
-    onSessionTimeLimitExceededError: handleScribeServiceError,
-    onChunkSizeExceededError: handleScribeServiceError,
-    onInsufficientAudioActivityError: handleScribeServiceError,
+    onAuthError: handleScribeError,
+    onQuotaExceededError: handleScribeError,
+    onCommitThrottledError: handleScribeError,
+    onTranscriberError: handleScribeError,
+    onUnacceptedTermsError: handleScribeError,
+    onRateLimitedError: handleScribeError,
+    onInputError: handleScribeError,
+    onQueueOverflowError: handleScribeError,
+    onResourceExhaustedError: handleScribeError,
+    onSessionTimeLimitExceededError: handleScribeError,
+    onChunkSizeExceededError: handleScribeError,
+    onInsufficientAudioActivityError: handleScribeError,
     onDisconnect: () => {
       acceptScribeEventsRef.current = false;
       resetListeningState();
@@ -263,10 +274,10 @@ export function useVoiceMode(onTranscript?: (text: string) => void, onDictation?
       } else {
         await audio.play();
       }
-    } catch (error) {
+    } catch {
       controller.abort();
       if (!audioSettled && generation === playbackGenerationRef.current && mountedRef.current) {
-        console.error('TTS error:', error);
+        console.error('Erreur de synthèse vocale');
         audio?.pause();
         if (audioRef.current === audio) audioRef.current = null;
         if (audioUrl && !audioSettled) URL.revokeObjectURL(audioUrl);
@@ -296,7 +307,7 @@ export function useVoiceMode(onTranscript?: (text: string) => void, onDictation?
 
   // getUserMedia reste le premier appel asynchrone pour préserver le geste utilisateur.
   const doStartListening = useCallback(async () => {
-    if (listeningAttemptRef.current || acceptScribeEventsRef.current) return;
+    if (document.hidden || listeningAttemptRef.current || acceptScribeEventsRef.current) return;
     echoSegment.current = '';
     const id = ++attemptId.current;
     listeningAttemptRef.current = true;
@@ -364,7 +375,7 @@ export function useVoiceMode(onTranscript?: (text: string) => void, onDictation?
       resetListeningState();
       if (wasCancelled) return;
 
-      console.error('Failed to start listening:', error);
+      console.error('Échec du démarrage du micro');
       if (error instanceof Error && error.name === 'NotAllowedError') {
         toast("Accès au micro refusé. Autorise le micro dans les réglages de ton navigateur pour utiliser le mode vocal.");
       } else {
