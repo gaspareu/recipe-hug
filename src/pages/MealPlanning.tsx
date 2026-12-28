@@ -1,3 +1,4 @@
+import { ModeNavigation } from '@/components/layout/ModeNavigation';
 import { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, CalendarDays, X, Utensils, Plus, Sun, MoonStar } from 'lucide-react';
@@ -189,9 +190,6 @@ export default function MealPlanning() {
               customMeals={groceryData.customMeals}
               hasMeals={meals.length > 0 && !compositionsLoading && !linkedRecipesLoading}
             />
-            <Button variant="ghost" size="icon" onClick={() => navigate('/home')} aria-label="Demander à Chef" className="h-11 w-11">
-              <Utensils className="h-4 w-4" />
-            </Button>
           </div>
         </div>
       </header>
@@ -312,6 +310,7 @@ export default function MealPlanning() {
           </div>
         )}
       </div>
+        <ModeNavigation />
       </main>
 
       {/* Add meal dialog */}

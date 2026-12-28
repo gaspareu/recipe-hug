@@ -43,7 +43,10 @@ test.describe('PWA mobile — compte de développement', () => {
     await page.goto('/home');
     await expect(page.getByRole('main')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Toujours prêt à cuisiner.' })).toBeVisible();
-    await expectTouchTarget(page.getByRole('button', { name: 'Menu' }));
+    await expectTouchTarget(page.getByRole('link', { name: 'Profil' }));
+    for (const name of ['Assistant', 'Livre', 'Planning']) {
+      await expectTouchTarget(page.getByRole('link', { name, exact: true }));
+    }
     await expectTouchTarget(page.getByRole('button', { name: 'Nouvelle conversation' }));
     await expectNoAuditedViolations(page);
   });
@@ -72,7 +75,7 @@ test.describe('PWA mobile — compte de développement', () => {
     await page.goto('/meal-planning');
     await expect(page.getByRole('main')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Planning repas' })).toBeVisible();
-    for (const name of ['Retour', 'Ouvrir la liste de courses', 'Demander à Chef', 'Semaine précédente', 'Semaine suivante']) {
+    for (const name of ['Retour', 'Ouvrir la liste de courses', 'Semaine précédente', 'Semaine suivante']) {
       await expectTouchTarget(page.getByRole('button', { name }));
     }
 

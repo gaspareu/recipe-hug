@@ -1,13 +1,8 @@
-import { useNavigate } from 'react-router-dom';
-import { Plus, BookOpen, User, CalendarDays, Menu } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { ModeNavigation } from '@/components/layout/ModeNavigation';
+import { Link } from 'react-router-dom';
+import { Plus, User } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { useHomeChat } from '@/hooks/useHomeChat';
 import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
 import { useViewportHeight } from '@/hooks/useViewportHeight';
@@ -16,7 +11,6 @@ import { CookingModeContainer } from '@/components/cooking/CookingModeContainer'
 import { InstallBanner } from '@/components/InstallBanner';
 
 export default function Home() {
-  const navigate = useNavigate();
   const {
     messages, isStreaming, toolActivity, isSavingRecipe,
     sendMessage, resetChat, createProposedRecipe, regenerateResponse, stopGeneration,
@@ -51,27 +45,9 @@ export default function Home() {
               <Plus className="h-4 w-4" />
             </Button>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Menu" className="h-11 w-11">
-                <Menu className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => navigate('/meal-planning')}>
-                <CalendarDays className="mr-2 h-4 w-4" />
-                Planning repas
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/dashboard')}>
-                <BookOpen className="mr-2 h-4 w-4" />
-                Livre de recettes
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/profile')}>
-                <User className="mr-2 h-4 w-4" />
-                Profil
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Button asChild variant="ghost" size="icon" className="h-11 w-11 rounded-full">
+            <Link to="/profile" aria-label="Profil"><User className="h-5 w-5" /></Link>
+          </Button>
         </div>
       </header>
 
@@ -92,18 +68,18 @@ export default function Home() {
           showWelcomeScreen={true}
           skipFirstMessage={true}
           welcomeContent={
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-4">
+            <div className="flex flex-auto shrink-0 flex-col items-center justify-center px-4 py-3">
               <motion.div
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: prefersReducedMotion ? 0 : 0.5, ease: 'easeOut' }}
                 className="flex flex-col items-center"
               >
-                <img src="/brand/recipe-book-logo.png" alt="" className="mb-[18px] h-[72px] w-[72px] object-contain opacity-95" />
-                <h1 className="text-3xl md:text-4xl font-solitreo text-foreground text-center mb-2">
+                <img src="/brand/recipe-book-logo.png" alt="" className="mb-[18px] h-[72px] w-[72px] object-contain opacity-95 [@media(max-height:700px)]:hidden" />
+                <h1 className="text-3xl [@media(max-height:700px)]:text-xl md:text-4xl font-solitreo text-foreground text-center mb-2">
                   Toujours prêt à cuisiner.
                 </h1>
-                <p className="text-muted-foreground text-center text-sm md:text-base">
+                <p className="text-muted-foreground text-center text-sm md:text-base [@media(max-height:610px)]:hidden">
                   Chef, votre assistant culinaire personnel
                 </p>
               </motion.div>
@@ -113,6 +89,19 @@ export default function Home() {
       </main>
       {/* Bannière d'installation PWA dans le flux (pas fixed) pour ne pas masquer l'input */}
       <div className="shrink-0 pb-[var(--app-safe-area-bottom,env(safe-area-inset-bottom))]">
+        <AnimatePresence initial={false}>
+          {!hasConversation && !cookingRecipeId && (
+            <motion.div
+              key="modes"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+            >
+              <ModeNavigation inline />
+            </motion.div>
+          )}
+        </AnimatePresence>
         <InstallBanner />
       </div>
 

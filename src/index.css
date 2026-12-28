@@ -483,3 +483,10 @@ All colors MUST be HSL.
 .animate-cook-pulse { animation: cook-pulse 1.1s ease-in-out infinite; }
 .animate-cook-pop { animation: cook-pop 0.5s ease both; }
 .animate-cook-fade-up { animation: cook-fade-up 0.3s var(--ease-emphasized) both; }
+
+.mode-navigation {
+  background: linear-gradient(160deg, hsl(var(--card) / 0.94), hsl(var(--background) / 0.8));
+  border: 1px solid hsl(var(--card) / 0.9);
+  box-shadow: inset 0 1px 2px hsl(0 0% 100% / 0.35), 0 1px 3px hsl(144 23% 15% / 0.12), 0 6px 24px hsl(144 23% 15% / 0.16);
+  backdrop-filter: blur(18px) saturate(150%);
+}
