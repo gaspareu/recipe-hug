@@ -553,13 +553,13 @@ export function ChatInterface({
 
           <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImageSelect} className="hidden" aria-hidden="true" tabIndex={-1} />
 
-          <div className="flex min-h-11 items-center justify-between gap-2" data-testid="composer-actions">
+          <div className="flex min-h-11 items-center gap-2" data-testid="composer-actions">
             <TooltipProvider>
               <Popover>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <PopoverTrigger asChild>
-                      <Button type="button" size="icon" variant="outline" aria-label="Ajouter une pièce jointe" aria-haspopup="true" className="shrink-0 rounded-full" disabled={recording}>
+                      <Button type="button" size="icon" variant="outline" aria-label="Ajouter une pièce jointe" aria-haspopup="true" className="mr-auto shrink-0 rounded-full" disabled={recording}>
                         <Plus className="h-5 w-5 text-foreground" aria-hidden="true" />
                       </Button>
                     </PopoverTrigger>

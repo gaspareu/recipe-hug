@@ -19,8 +19,8 @@ function detectIosSafari(): boolean {
   return isIos && isSafari;
 }
 
-function detectStandalone(): boolean {
-  return window.matchMedia('(display-mode: standalone)').matches
+export function detectStandalone(): boolean {
+  return window.matchMedia?.('(display-mode: standalone)').matches
     || ('standalone' in navigator && (navigator as Navigator & { standalone?: boolean }).standalone === true);
 }
 
