@@ -9,6 +9,7 @@ import {
 
 /** Double de `window.visualViewport` : jsdom ne l'implémente pas. */
 class FakeVisualViewport extends EventTarget {
+  scale = 1;
   height = 852;
   offsetTop = 0;
 
@@ -51,6 +52,29 @@ describe('useViewportHeight', () => {
 
     expect(readVar(APP_VIEWPORT_HEIGHT_VAR)).toBe('852px');
     expect(readVar(APP_VIEWPORT_TOP_VAR)).toBe('0px');
+  });
+
+  it('remplit la PWA sans défilement malgré une hauteur initiale trop courte', () => {
+    vi.stubGlobal('innerHeight', 852);
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    viewport.height = 792;
+    renderHook(() => useViewportHeight());
+
+    expect(readVar(APP_VIEWPORT_HEIGHT_VAR)).toBe('100dvh');
+
+    viewport.emitResize(516, 100);
+    flushFrames();
+    expect(readVar(APP_VIEWPORT_HEIGHT_VAR)).toBe('516px');
+    expect(readVar(APP_VIEWPORT_TOP_VAR)).toBe('100px');
+
+    viewport.emitResize(792, 0);
+    flushFrames();
+    expect(readVar(APP_VIEWPORT_HEIGHT_VAR)).toBe('100dvh');
+
+    viewport.scale = 1.1;
+    viewport.emitResize(775);
+    flushFrames();
+    expect(readVar(APP_VIEWPORT_HEIGHT_VAR)).toBe('775px');
   });
 
   it('réduit la hauteur à l’ouverture du clavier', () => {

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { detectStandalone } from './useInstallPrompt';
 
 /** Variable CSS portant la hauteur visible ; repli `100dvh` si jamais renseignée. */
 export const APP_VIEWPORT_HEIGHT_VAR = '--app-vh';
@@ -52,17 +53,21 @@ export function useViewportHeight(): void {
     if (!viewport) return;
 
     const root = document.documentElement;
+    const standalone = detectStandalone();
     viewportConsumers += 1;
     let frame: number | null = null;
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
 
     const publish = () => {
       frame = null;
-      root.style.setProperty(APP_VIEWPORT_HEIGHT_VAR, `${viewport.height}px`);
+      const keyboardOpen = window.innerHeight - viewport.height > KEYBOARD_HEIGHT_THRESHOLD_PX;
+      // Au démarrage de la PWA iOS, visualViewport peut rester trop court
+      // jusqu’au premier défilement. Au repos, laisser le CSS suivre l’écran.
+      const fullScreen = standalone && !keyboardOpen && viewport.scale === 1 && viewport.offsetTop === 0;
+      root.style.setProperty(APP_VIEWPORT_HEIGHT_VAR, fullScreen ? '100dvh' : `${viewport.height}px`);
       root.style.setProperty(APP_VIEWPORT_TOP_VAR, `${viewport.offsetTop}px`);
-      const keyboardHeight = Math.max(0, window.innerHeight - viewport.height);
-      root.toggleAttribute('data-grimoire-keyboard', keyboardHeight > KEYBOARD_HEIGHT_THRESHOLD_PX);
-      if (keyboardHeight > KEYBOARD_HEIGHT_THRESHOLD_PX) {
+      root.toggleAttribute('data-grimoire-keyboard', keyboardOpen);
+      if (keyboardOpen) {
         root.style.setProperty(APP_SAFE_AREA_BOTTOM_VAR, '0px');
       } else {
         root.style.removeProperty(APP_SAFE_AREA_BOTTOM_VAR);
