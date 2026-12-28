@@ -23,6 +23,7 @@ describe('Livre', () => {
   it('ne filtre plus les recettes par type, même depuis un ancien lien', () => {
     render(<MemoryRouter initialEntries={['/dashboard?section=unclassified&favoris=1']}><Dashboard /></MemoryRouter>);
     expect(screen.getByText('Ratatouille')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Livre' })).toHaveAttribute('href', '/dashboard?section=unclassified&favoris=1');
     const [filters, enabled] = vi.mocked(useRecipeCards).mock.calls.at(-1)!;
     expect(enabled).toBe(true);
     expect(filters.favoritesOnly).toBe(true);

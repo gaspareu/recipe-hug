@@ -360,7 +360,7 @@ export function ChatInterface({
 
       {/* Main content */}
       {showWelcomeScreen && !hasConversation ? (
-        <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {welcomeContent}
           {!welcomeSuggestionsDismissed && (
             <div className="shrink-0 px-4 pb-4">{suggestionButtons}</div>

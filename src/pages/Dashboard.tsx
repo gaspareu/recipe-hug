@@ -1,3 +1,4 @@
+import { ModeNavigation } from '@/components/layout/ModeNavigation';
 import { useId, useMemo, useLayoutEffect, useRef } from 'react';
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { Plus, BookOpen } from 'lucide-react';
@@ -249,6 +250,7 @@ export default function Dashboard() {
           )
         )}
       </div>
+      <ModeNavigation />
     </MainLayout>
   );
 }
