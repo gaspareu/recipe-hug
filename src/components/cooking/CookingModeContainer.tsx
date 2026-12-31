@@ -1,3 +1,4 @@
+import { useMarkCooking } from '@/hooks/useRecipeWorkflow';
 import { recipeMetadataPatch } from '@/lib/recipe-metadata';
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -23,6 +24,7 @@ interface CookingModeContainerProps {
 export function CookingModeContainer({ recipeId, onClose, initialServings, chatSession, onStartCooking }: CookingModeContainerProps) {
   const navigate = useNavigate();
   const { data: recipe, isLoading, refetch } = useRecipe(recipeId);
+  useMarkCooking(recipe?.id);
   const updateRecipe = useUpdateRecipe();
   const createRecipe = useCreateRecipe();
 

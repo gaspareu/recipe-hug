@@ -7,6 +7,7 @@ import { useHomeChat } from '@/hooks/useHomeChat';
 import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
 import { useViewportHeight } from '@/hooks/useViewportHeight';
 import { ChatInterface } from '@/components/chat/ChatInterface';
+import { RecipeReview } from '@/components/chat/RecipeReview';
 import { CookingModeContainer } from '@/components/cooking/CookingModeContainer';
 import { InstallBanner } from '@/components/InstallBanner';
 
@@ -53,6 +54,7 @@ export default function Home() {
 
       {/* Chat area */}
       <main className="flex-1 flex flex-col max-w-3xl mx-auto w-full min-h-0">
+        {!cookingRecipeId && <RecipeReview key={messages[0]?.timestamp.getTime()} />}
         <ChatInterface
           messages={messages}
           isStreaming={isStreaming}
