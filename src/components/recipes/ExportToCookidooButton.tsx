@@ -37,7 +37,7 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
 
   const adapting = flow.prepare.isPending || adaptation?.status === 'preparing';
   const sending = checking || flow.send.isPending || job?.status === 'pending';
-  const now = useCookidooClock(open && !!adaptation?.retry_at);
+  const now = useCookidooClock(!!adaptation?.retry_at);
   const cooldown = adaptation?.error_code === 'preparation_rate_limited' && !!adaptation.retry_at && Date.parse(adaptation.retry_at) > now;
 
   useEffect(() => { if (open && status.data?.configured && !flow.unavailable) void refresh(); }, [open, refresh, status.data?.configured, flow.unavailable]);
@@ -93,18 +93,49 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
   const connecting = !status.isLoading && !status.isError && !status.data?.configured;
   const current = sending || sent || job?.status === 'unknown' ? 2 : adaptation?.status === 'ready' ? 1 : 0;
 
+  const loading = status.isLoading || flow.isLoading;
+  const unavailable = status.isError || flow.error || flow.unavailable || lastError;
+  const times = adaptation?.attempt_times ?? [];
+  const correction = times.length > 1 ? `Correction ${times.length - 1} sur ${adaptation?.max_corrections}` : null;
+  const canStart = !loading && !unavailable && !busy && !cooldown && status.data?.configured &&
+    ((!adaptation && (!job || flow.hasDestination)) || adaptation?.status === 'failed') && job?.status !== 'unknown' && job?.status !== 'failed';
+  const review = adaptation?.status === 'ready' && !sent;
+  const label = loading ? 'Chargement de Cookidoo…'
+    : status.isError ? 'Vérifier la connexion Cookidoo'
+    : connecting ? 'Connecter Cookidoo'
+    : sending ? checking ? 'Vérification de l’envoi…' : 'Envoi vers Cookidoo…'
+    : adapting ? 'Adaptation en cours…'
+    : unavailable ? 'Vérifier l’état de Cookidoo'
+    : job?.status === 'unknown' || job?.status === 'failed' ? summary
+    : cooldown ? 'Adaptation en pause'
+    : adaptation?.status === 'needs_input' ? 'Une précision nécessaire'
+    : adaptation?.status === 'failed' ? 'Réessayer l’adaptation'
+    : review ? 'Version Cookidoo prête'
+    : sent ? 'Disponible sur Cookidoo'
+    : flow.hasDestination ? 'Mettre à jour Cookidoo'
+    : summary ?? 'Adapter pour Cookidoo';
+  const hint = adapting ? correction ?? 'Vous pouvez quitter cette page'
+    : sending ? 'Voir la progression'
+    : cooldown ? 'Réessayez le ' + new Date(adaptation.retry_at!).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+    : canStart ? 'Copie TM7 · Aucun envoi sans votre accord'
+    : review && !unavailable ? 'Vérifier et envoyer'
+    : sent ? 'Consulter la version envoyée' : 'Thermomix TM7';
+  const Icon = busy || loading ? Loader2 : sent || review ? Check : UtensilsCrossed;
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {!showTrigger && <DialogTrigger asChild>
-        <button type="button" className="flex min-h-14 w-full items-center gap-3 rounded-2xl border bg-card p-3 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-primary">
-            <UtensilsCrossed className="size-5" aria-hidden="true" />
+        <button type="button" disabled={loading} onClick={event => {
+          if (!canStart) return;
+          event.preventDefault();
+          void perform(() => flow.prepare.mutateAsync({}), 'Adaptation impossible pour le moment');
+        }} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border bg-card p-3 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+            <Icon className={busy || loading ? 'size-5 motion-safe:animate-spin' : 'size-5'} aria-hidden="true" />
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">Cookidoo</span>
-            <span className="block text-sm text-muted-foreground" aria-live="polite">
-              {open ? 'Version Thermomix' : summary ?? (status.isLoading ? 'Chargement…' : status.data?.configured ? 'Préparer une copie pour le TM7' : 'Connecter mon compte')}
-            </span>
+          <span className="min-w-0 flex-1" aria-live="polite">
+            <span className="block text-sm font-semibold">{open ? 'Cookidoo' : label}</span>
+            <span className="block text-sm text-muted-foreground">{open ? 'Version Thermomix' : hint}</span>
           </span>
           <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
@@ -147,6 +178,14 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
           <CookidooSettingsContent />
         </div> : <div className="space-y-4 p-4 text-sm leading-relaxed sm:p-6">
           {(adapting || sending) && <CookidooActivity key={sending ? `send-${job?.id ?? "starting"}` : `prepare-${adaptation?.id ?? "starting"}`} sending={sending} phase={flow.send.isPending ? 'sending' : job?.phase} recovering={checking || !!job?.recovered_at} startedAt={adapting ? adaptation?.started_at : flow.send.isPending ? undefined : job?.created_at} />}
+          {times.length > 0 && <details>
+            <summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Historique des tentatives{adapting && correction ? ' · ' + correction : ''}</summary>
+            <ol className="space-y-2">{times.map((time, index) => <li className="flex justify-between gap-2" key={index}>
+              <span>{index ? 'Correction automatique ' + index : 'Première adaptation'}</span>
+              <time dateTime={time}>{new Date(time).toLocaleTimeString('fr-FR')}</time>
+            </li>)}</ol>
+            <p className="mt-2 text-muted-foreground">Seule une adaptation réussie compte dans votre limite quotidienne. Les corrections sont incluses.</p>
+          </details>}
           {summary && !adapting && !sending && <p role="status" aria-live="polite" className="font-medium text-primary">{summary}</p>}
           {!sending && !adapting && job && ['unknown', 'failed'].includes(job.status) && job.phase && <p className="text-muted-foreground">Dernière étape · {cookidooPhase(job.phase)[1]}</p>}
           {job?.status === 'success' && job.recovered_at && <p className="text-muted-foreground">Envoi confirmé après une interruption. La même recette a été conservée.</p>}
@@ -159,9 +198,9 @@ export function ExportToCookidooButton({ recipeId, open: controlledOpen, onOpenC
               {adaptation.recipe.servings ? `${adaptation.recipe.servings} portion${adaptation.recipe.servings > 1 ? 's' : ''} · ` : ''}
               {adaptation.guided_steps} étape{adaptation.guided_steps === 1 ? '' : 's'} avec commandes TM7 sur {adaptation.recipe.steps.length}
             </p>
-            {adaptation.changes.length > 0 && <details open><summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Ce qui a été adapté</summary><ul className="list-disc space-y-1 pl-5">{adaptation.changes.map((s, i) => <li key={i}>{s}</li>)}</ul></details>}
+            {adaptation.changes.length > 0 && <details><summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Ce qui a été adapté</summary><ul className="list-disc space-y-1 pl-5">{adaptation.changes.map((s, i) => <li key={i}>{s}</li>)}</ul></details>}
             <details><summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Ingrédients et mesures</summary><ul className="list-disc space-y-1 pl-5">{adaptation.ingredients.map((s, i) => <li key={i}>{s}</li>)}</ul></details>
-            <details open><summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Étapes à envoyer</summary><ol className="list-decimal space-y-3 pl-5">{adaptation.recipe.steps.map(s => <li key={s.order} className="whitespace-pre-line">{s.text}</li>)}</ol></details>
+            <details><summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Étapes à envoyer</summary><ol className="list-decimal space-y-3 pl-5">{adaptation.recipe.steps.map(s => <li key={s.order} className="whitespace-pre-line">{s.text}</li>)}</ol></details>
             {adaptation.notes.length > 0 && <ul className="list-disc space-y-1 pl-5">{adaptation.notes.map((s, i) => <li key={i}>{s}</li>)}</ul>}
             <p className="text-muted-foreground">Vérifiez les réglages du TM7 avant de confirmer l’envoi.</p>
           </div>}

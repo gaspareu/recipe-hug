@@ -17,6 +17,8 @@ export interface CookidooAdaptation {
   reused: boolean;
   retry_at?: string | null;
   started_at?: string;
+  attempt_times?: string[];
+  max_corrections?: number;
   request_context?: { technical_water_ml?: number; clarifications?: string[] };
   confirmation: { token: string; expires_at: number } | null;
 }
@@ -35,7 +37,7 @@ export interface CookidooExportJob {
   warnings: string[];
   unguided_steps: number[];
 }
-interface CookidooState {
+export interface CookidooState {
   ok: boolean;
   adaptation: CookidooAdaptation | null;
   job: CookidooExportJob | null;

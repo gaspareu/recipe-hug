@@ -41,7 +41,7 @@ import {
   adaptationFailureDiagnostic,
   type AdaptationStage,
 } from "../_shared/cookidoo/adaptation-diagnostics.ts";
-import { generateAdaptation, ADAPTATION_TIMEOUT_MS } from "../_shared/cookidoo/adaptation-generation.ts";
+import { MAX_REPAIR_ATTEMPTS, generateAdaptation, ADAPTATION_TIMEOUT_MS } from "../_shared/cookidoo/adaptation-generation.ts";
 import { preparationRetryAt } from "../_shared/cookidoo/preparation-retry.ts";
 import { ExportSourceSchema } from "../_shared/cookidoo/preparation.ts";
 import {
@@ -82,6 +82,7 @@ function background(work: Promise<void>) {
   if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work);
 }
 interface AdaptationRow {
+  attempt_times?: string[];
   id: string;
   user_id: string;
   recipe_id: string;
@@ -264,7 +265,7 @@ serve(async (req) => {
       stored = { ...stored, ...expired };
     }
     async function preview(value: AdaptationRow | null, reused = true) {
-      if (!value) return { ok: true, adaptation: null, job: safeJob(job) };
+      if (!value) return { ok: true, adaptation: null, job: safeJob(job), has_destination: !!row!.cookidoo_recipe_id };
       // Seul le serveur lit les quotas globaux ; le client reçoit uniquement la date de reprise.
       let retryAt: string | null = null;
       if (value.error_code === "preparation_rate_limited") {
@@ -295,6 +296,8 @@ serve(async (req) => {
           error_code: value.error_code,
           retry_at: retryAt,
           started_at: value.updated_at,
+          attempt_times: value.attempt_times ?? [],
+          max_corrections: MAX_REPAIR_ATTEMPTS,
           reused,
           request_context: value.request_context,
           recipe: recipe
@@ -368,8 +371,8 @@ serve(async (req) => {
           );
           try {
             const { data: allowed, error: quotaError } = await admin.rpc(
-              "consume_cookidoo_preparation_quota",
-              { p_user_id: user.id },
+              "reserve_cookidoo_adaptation",
+              { p_user_id: user.id, p_attempt_id: adaptation.attempt_id },
             );
             if (quotaError || allowed !== true) {
               throw new Error(
@@ -381,13 +384,20 @@ serve(async (req) => {
               agentType: "cookidoo_export",
               defaultModel: "claude-sonnet-5-5",
             });
+            const times: string[] = [];
             const candidate = await generateAdaptation({
               source,
               technicalWaterMl: effectiveWater,
               clarifications: effectiveClarifications,
               signal: AbortSignal.timeout(ADAPTATION_TIMEOUT_MS),
-              generate: (messages, signal, phase) =>
-                callAINonStreaming(config, messages, signal, { jsonSchema: phase === "repair" ? ADAPTATION_REPAIR_JSON_SCHEMA : ADAPTATION_JSON_SCHEMA }),
+              generate: async (messages, signal, phase) => {
+                times.push(new Date().toISOString());
+                const { error } = await admin.from("recipe_cookidoo_adaptations")
+                  .update({ attempt_times: times }).eq("id", adaptation.id)
+                  .eq("attempt_id", adaptation.attempt_id).eq("status", "preparing");
+                if (error) console.warn("[cookidoo-adaptation] progress unavailable");
+                return callAINonStreaming(config, messages, signal, { jsonSchema: phase === "repair" ? ADAPTATION_REPAIR_JSON_SCHEMA : ADAPTATION_JSON_SCHEMA });
+              },
               onEvent: (event) => {
                 stage = event.event === "generation"
                   ? "generation"
@@ -407,6 +417,7 @@ serve(async (req) => {
               "recipe_cookidoo_adaptations",
             ).update({
               status: candidate.status,
+              attempt_times: times,
               error_code: candidate.status === "failed" ? "adaptation_failed" : null,
               adapted_recipe: candidate.recipe,
               changes: candidate.changes,
