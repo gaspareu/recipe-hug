@@ -1,3 +1,4 @@
+import { CookidooNotifications } from "@/components/recipes/CookidooNotifications";
 import { Suspense, lazy, useLayoutEffect } from "react";
 import * as Sentry from "@sentry/react";
 
@@ -58,6 +59,7 @@ const AnimatedOutlet = () => {
 const RootLayout = () => (
   <>
     <AnimatedOutlet />
+    <CookidooNotifications />
     <OfflineBanner />
   </>
 );
