@@ -1,3 +1,4 @@
+import { useMarkCooking } from '@/hooks/useRecipeWorkflow';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -28,7 +29,11 @@ interface Props {
 
 export function ComposedCookingMode({ target, recipes, compositions, onClose }: Props) {
   const initialRun = useMemo(() => resolveCookingRun(target, recipes, compositions), [target, recipes, compositions]);
-  const revision = initialRun.segments.map(s => s.recipe.id + ':' + s.recipe.updated_at).join(',');
+  // La session fige les recettes, mais chaque cuisson avance updated_at en base.
+  // Garder la clé de reprise synchronisée sans remplacer les étapes en cours.
+  const [revisions, setRevisions] = useState<Record<string, string>>({});
+  const revision = initialRun.segments.map(({ recipe }) =>
+    recipe.id + ':' + (revisions[recipe.id] ?? recipe.updated_at)).join(',');
   const session = useCookingSession(target.type + ':' + target.id + ':' + revision, initialRun.steps.length, target.servings);
   const [servings, setServings] = useState(session.saved?.servings ?? target.servings);
   const [progress, setProgress] = useState<{ index: number; completed: Set<string> }>(() => ({
@@ -56,6 +61,9 @@ export function ComposedCookingMode({ target, recipes, compositions, onClose }: 
     return targets;
   }, []), [run.steps]);
   const activeSegment = run.segments.find(segment => segment.key === current.segmentKey) ?? run.segments[run.segments.length - 1];
+  useMarkCooking(current.assembly ? undefined : activeSegment.recipe.id, recipe => {
+    setRevisions(previous => ({ ...previous, [recipe.id]: recipe.updated_at }));
+  });
   const currentIngredients = current.assembly ? [] : getStepIngredients(current.step, current.ingredients);
   const { timers, addTimer, toggleTimer, dismissTimer } = session;
   const { request: requestWakeLock } = useWakeLock();

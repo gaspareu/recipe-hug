@@ -51,8 +51,9 @@ export interface Recipe {
   source_image_url: string | null;
   created_at: string;
   updated_at: string;
+  last_cooked_at?: string | null;
 }
 
-export type RecipeFormData = Omit<Recipe, 'id' | 'user_id' | 'created_at' | 'updated_at' | 'entry_kind'> & {
+export type RecipeFormData = Omit<Recipe, 'id' | 'user_id' | 'created_at' | 'updated_at' | 'last_cooked_at' | 'entry_kind'> & {
   entry_kind?: RecipeEntryKind | null;
 };
