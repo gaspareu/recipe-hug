@@ -16,6 +16,28 @@ const renderButton = () => render(<MemoryRouter><ExportToCookidooButton recipeId
 describe('parcours Cookidoo', () => {
   afterEach(() => vi.useRealTimers());
   beforeEach(() => { connection.configured = true; vi.clearAllMocks(); sessionStorage.clear(); Object.assign(state, { adaptation: null, job: null, hasDestination: false }); });
+  it('lance en un clic et ouvre le suivi au clic suivant sans relancer', async () => {
+    const card = () => <MemoryRouter><ExportToCookidooButton recipeId="r1" showTrigger={false} /></MemoryRouter>;
+    const view = render(card());
+    fireEvent.click(screen.getByRole('button', { name: /Adapter pour Cookidoo/ }));
+    await waitFor(() => expect(prepare).toHaveBeenCalledExactlyOnceWith({}));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    state.adaptation = { id: 'a1', status: 'preparing', attempt_times: ['2026-10-25T10:01:00Z', '2026-10-25T10:01:10Z'], max_corrections: 3 };
+    view.rerender(card());
+    fireEvent.click(screen.getByRole('button', { name: /Correction 1 sur 3/ }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(screen.getByText('Correction automatique 1')).toBeInTheDocument();
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+  it('demande de vérifier la version prête avant tout envoi', () => {
+    state.adaptation = ready;
+    render(<MemoryRouter><ExportToCookidooButton recipeId="r1" showTrigger={false} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /Vérifier et envoyer/ }));
+    expect(screen.getByRole('button', { name: 'Envoyer cette version' })).toBeEnabled();
+    expect(send).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+  });
   it('permet de connecter Cookidoo sans quitter la recette', () => {
     connection.configured = false;
     renderButton();
