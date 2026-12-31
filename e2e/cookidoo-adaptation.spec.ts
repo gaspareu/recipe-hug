@@ -39,10 +39,20 @@ for (const width of [1280, 390]) {
     });
     try {
       await page.goto(`/recipes/${recipe!.id}`);
-      await page.getByRole('button', { name: "Plus d'actions" }).click();
-      await page.getByRole('menuitem', { name: 'Envoyer vers Cookidoo' }).click();
-      await page.getByRole('button', { name: 'Préparer la version Cookidoo' }).click();
-      await expect(page.getByText('Pétrissage dans le bol au lieu du saladier.')).toBeVisible();
+      await page.getByRole('button', { name: /Adapter pour Cookidoo/ }).click();
+      const review = page.getByRole('button', { name: /Vérifier et envoyer/ });
+      await expect(review).toBeVisible();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(preparations).toBe(1);
+      expect(sends).toBe(0);
+      await review.click();
+      const dialog = page.getByRole('dialog');
+      const changes = dialog.getByText('Ce qui a été adapté', { exact: true });
+      await expect(changes).toBeVisible();
+      const detail = dialog.getByText('Pétrissage dans le bol au lieu du saladier.');
+      await expect(detail).toBeHidden();
+      await changes.click();
+      await expect(detail).toBeVisible();
       expect(sends).toBe(0);
       await page.getByRole('button', { name: 'Envoyer cette version' }).click();
       await expect(page.getByRole('progressbar')).toHaveAttribute('value', '3');
