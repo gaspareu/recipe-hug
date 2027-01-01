@@ -2,6 +2,10 @@ import { ModeNavigation } from '@/components/layout/ModeNavigation';
 import { useId, useMemo, useLayoutEffect, useRef } from 'react';
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { Plus, BookOpen } from 'lucide-react';
+import { useBookScroll } from '@/hooks/useBookScroll';
+import { cravings, magazine } from '@/lib/book';
+import { Cravings } from '@/components/recipes/Cravings';
+import { formatDuration } from '@/lib/recipe-duration';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -43,11 +47,15 @@ export default function Dashboard() {
   const navigationType = useNavigationType();
   const restored = useRef(false);
   const scrollKey = `grimoire-livre:${location.key}`;
+  const applyCriteria = (next: URLSearchParams) => {
+    if (window.scrollY > 0) window.scrollTo(0, 0);
+    setParams(next, { replace: true });
+  };
   const setParam = (key: string, value: string, defaultValue = '') => {
     const next = new URLSearchParams(params);
     if (value === defaultValue) next.delete(key);
     else next.set(key, value);
-    setParams(next, { replace: true, preventScrollReset: true });
+    applyCriteria(next);
   };
   const search = params.get('q') ?? '';
   const status = params.get('status');
@@ -55,6 +63,7 @@ export default function Dashboard() {
   const favoritesOnly = params.get('favoris') === '1';
   const season = params.get('saison');
   const seasonFilter = season && Object.hasOwn(SEASON_LABELS, season) ? season : 'all';
+  const craving = cravings.find(choice => choice === params.get('envie'));
   const sort = params.get('tri');
   const sortBy = sort === 'alpha' || sort === 'favorites' ? sort : 'recent';
   const tab = params.get('section');
@@ -67,6 +76,7 @@ export default function Dashboard() {
   const setSeasonFilter = (value: string) => setParam('saison', value, 'all');
 
   const recipes = useRecipeCards({
+    craving,
     search,
     status: statusFilter === 'all' ? undefined : statusFilter,
     season: seasonFilter === 'all' ? undefined : seasonFilter,
@@ -76,9 +86,22 @@ export default function Dashboard() {
   const compositionQuery = useCompositions(showCompositions);
   const { data: compositions = [] } = compositionQuery;
   const toggleFavorite = useToggleFavorite();
-  const filteredRecipes = useMemo(() =>
-    [...new Map(recipes.data?.pages.flatMap(page => page.rows).map(recipe => [recipe.id, recipe])).values()],
-  [recipes.data]);
+  const hasActiveFilters = !!search || (showRecipes && (!!craving || statusFilter !== 'all' || favoritesOnly || seasonFilter !== 'all'));
+  const discover = !hasActiveFilters && !sort;
+  const filteredRecipes = useMemo(() => {
+    const seen = new Set<string>();
+    return recipes.data?.pages.flatMap(page => {
+      const rows = page.rows.filter(row => {
+        if (seen.has(row.id)) return false;
+        seen.add(row.id);
+        return true;
+      });
+      return discover ? magazine(rows) : rows.map(row => ({ row, heading: undefined }));
+    }) ?? [];
+  }, [recipes.data, discover]);
+  const { hidden, marker } = useBookScroll(showRecipes,
+    showRecipes && !!recipes.hasNextPage && !recipes.isFetching && !recipes.isError && !recipes.isSearchPending,
+    recipes.fetchNextPage);
 
   const loading = (showRecipes && (recipes.isPending || recipes.isSearchPending)) ||
     (showCompositions && compositionQuery.isPending);
@@ -107,62 +130,71 @@ export default function Dashboard() {
     toggleFavorite.mutate({ id, is_favorite: isFavorite });
   };
 
-  const hasActiveFilters = search || (showRecipes && (statusFilter !== 'all' || favoritesOnly || seasonFilter !== 'all'));
-
   return (
-    <MainLayout>
+    <MainLayout hideHeader={hidden}>
       <div
-        className="space-y-4"
+        className="space-y-3"
         {...swipeHandlers}
         style={swipeStyle}
       >
-        <h1 className="text-2xl font-solitreo font-bold text-foreground sm:text-3xl">Le Livre</h1>
-        <nav className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1 sm:max-w-sm" aria-label="Sections du Livre">
+        <div className="flex items-center justify-between">
+          <h1 className="font-serif text-4xl font-bold text-primary">Le Livre</h1>
+          {showRecipes && <Button asChild className="size-11 rounded-full">
+            <Link to="/recipes/new" aria-label="Nouvelle recette"><Plus /></Link>
+          </Button>}
+        </div>
+        <nav className="flex gap-5" aria-label="Sections du Livre">
           {(['Recettes', 'Compositions'] as const).map(label => {
             const active = label === 'Recettes' ? showRecipes : showCompositions;
             return <Button key={label} type="button" variant="ghost" aria-current={active ? 'page' : undefined}
               onClick={() => setParam('section', label === 'Recettes' ? '' : 'compositions')}
-              className={`min-w-0 rounded-xl px-1 text-sm ${active ? 'bg-card text-primary shadow-sm hover:bg-card' : 'text-muted-foreground'}`}>
+              className={`min-w-0 rounded-none border-b-2 px-0 text-base ${active ? 'border-primary font-bold text-primary' : 'border-transparent text-muted-foreground'}`}>
               {label}
             </Button>;
           })}
         </nav>
-        {showRecipes && <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-between">
-            <Select value={sortBy} onValueChange={v => setParam('tri', v, 'recent')}>
-              <SelectTrigger aria-label="Trier les recettes" aria-describedby={sortValueId} className="h-auto min-h-11 min-w-28 flex-1 text-sm sm:flex-none sm:w-auto">
-                <SelectValue id={sortValueId} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="recent">Plus récentes</SelectItem>
-                <SelectItem value="alpha">A-Z</SelectItem>
-                <SelectItem value="favorites">Favoris en tête</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button asChild className="h-11 shrink-0 px-3">
-              <Link to="/recipes/new" aria-label="Nouvelle recette">
-                <Plus className="h-4 w-4" />
-                <span className="min-[360px]:hidden">Nouvelle</span><span className="hidden min-[360px]:inline">Nouvelle recette</span>
-              </Link>
-            </Button>
-        </div>}
         {showCompositions && <div className="grid grid-cols-2 gap-2 sm:flex">
           <Button asChild className="h-auto min-h-11 whitespace-normal px-2"><Link to="/compositions/new?kind=dish"><Plus aria-hidden="true" />Composer un plat</Link></Button>
           <Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal px-2"><Link to="/compositions/new?kind=menu"><Plus aria-hidden="true" />Créer un menu</Link></Button>
         </div>}
-        {showRecipes ? <FilterBar
-          search={search}
-          onSearchChange={setSearch}
-          statusFilter={statusFilter}
-          onStatusFilterChange={setStatusFilter}
-          favoritesOnly={favoritesOnly}
-          onFavoritesOnlyChange={setFavoritesOnly}
-          seasonFilter={seasonFilter}
-          onSeasonFilterChange={setSeasonFilter}
-        /> : <Input type="search" aria-label="Rechercher un plat ou un menu" placeholder="Rechercher un plat ou un menu…" value={search} onChange={event => setSearch(event.target.value)} />}
+        {showRecipes ? <>
+          <div className={`sticky top-[calc(4rem+env(safe-area-inset-top))] z-30 bg-background py-1 motion-safe:transition-transform ${hidden ? '-translate-y-[calc(100%+4rem+env(safe-area-inset-top))] focus-within:translate-y-0' : ''}`}>
+            <FilterBar
+              activeCraving={!!craving}
+              onClear={() => {
+                const next = new URLSearchParams(params);
+                for (const key of ['q', 'envie', 'status', 'favoris', 'saison']) next.delete(key);
+                applyCriteria(next);
+              }}
+              search={search}
+              onSearchChange={setSearch}
+              statusFilter={statusFilter}
+              onStatusFilterChange={setStatusFilter}
+              favoritesOnly={favoritesOnly}
+              onFavoritesOnlyChange={setFavoritesOnly}
+              seasonFilter={seasonFilter}
+              onSeasonFilterChange={setSeasonFilter}
+            >
+              <Select value={discover ? 'discover' : sortBy} onValueChange={v => setParam('tri', v, 'discover')}>
+                <SelectTrigger aria-label="Trier les recettes" aria-describedby={sortValueId} className="h-auto min-h-11 min-w-28 flex-1 text-sm sm:flex-none sm:w-auto">
+                  <SelectValue id={sortValueId} />
+                </SelectTrigger>
+                <SelectContent>
+                  {!hasActiveFilters && <SelectItem value="discover">Découverte</SelectItem>}
+                  <SelectItem value="recent">Plus récentes</SelectItem>
+                  <SelectItem value="alpha">A-Z</SelectItem>
+                  <SelectItem value="favorites">Favoris en tête</SelectItem>
+                </SelectContent>
+              </Select>
+            </FilterBar>
+          </div>
+          <Cravings value={craving} onChange={choice => setParam('envie', choice)} />
+        </> : <Input type="search" aria-label="Rechercher un plat ou un menu" placeholder="Rechercher un plat ou un menu…" value={search} onChange={event => setSearch(event.target.value)} />}
 
         {/* Active Filters Display */}
         {hasActiveFilters && (
           <div className="flex flex-wrap gap-2">
+            {showRecipes && craving && <FilterBadge variant="pill" label="Envie" value={craving === 'Express' ? '30 min max' : craving} onRemove={() => setParam('envie', '')} />}
             {search && (
               <FilterBadge
                 variant="pill"
@@ -213,7 +245,7 @@ export default function Dashboard() {
           <QueryError message="Impossible de charger les recettes." onRetry={() => void recipes.refetch()} retrying={recipes.isFetching} />
         )}
         {loading && <ImageGallerySkeleton />}
-        {!loading && !failed && (!showRecipes || filteredRecipes.length === 0) && visibleCompositions.length === 0 && (
+        {!loading && !failed && !(showRecipes && recipes.hasNextPage) && (!showRecipes || filteredRecipes.length === 0) && visibleCompositions.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
               <BookOpen aria-hidden="true" className="h-7 w-7 text-muted-foreground" />
@@ -227,7 +259,9 @@ export default function Dashboard() {
         )}
         {showRecipes && !recipes.isSearchPending && filteredRecipes.length > 0 && (
           <ImageGallery
-            items={filteredRecipes.map(recipe => ({
+            items={filteredRecipes.map(({ row: recipe, heading }) => ({
+              heading,
+              duration: formatDuration(recipe.minutes ?? undefined),
               id: recipe.id,
               title: recipe.title,
               imageUrl: recipe.source_image_url,
@@ -242,7 +276,7 @@ export default function Dashboard() {
           recipes.isFetchNextPageError ? (
             <QueryError message="Impossible de charger les recettes suivantes." onRetry={() => void recipes.fetchNextPage()} retrying={recipes.isFetching} />
           ) : (
-            <div className="flex justify-center">
+            <div ref={marker} className="flex justify-center">
               <Button type="button" variant="outline" className="min-h-11" disabled={recipes.isFetching} onClick={() => void recipes.fetchNextPage()}>
                 {recipes.isFetchingNextPage ? 'Chargement…' : 'Afficher plus de recettes'}
               </Button>

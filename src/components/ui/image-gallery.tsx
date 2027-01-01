@@ -5,9 +5,8 @@ import { cn } from '@/lib/utils';
 import { FavoriteToggle } from '@/components/recipes/FavoriteToggle';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
 import { galleryGrid } from './gallery-skeleton';
-import { Card } from '@/components/ui/card';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Heart, Loader2 } from 'lucide-react';
+import { Clock3, Heart, Loader2 } from 'lucide-react';
 import { getPlaceholderForRecipe } from '@/lib/recipePlaceholder';
 import { useIsGeneratingImage } from '@/lib/imageGenerationStore';
 
@@ -16,6 +15,8 @@ export { ImageGallerySkeleton } from './gallery-skeleton';
 export interface GalleryItem {
   id: string;
   title: string;
+  heading?: string;
+  duration?: string | null;
   imageUrl: string | null;
   isFavorite?: boolean;
 }
@@ -29,24 +30,30 @@ interface ImageGalleryProps {
 export function ImageGallery({ items, onOpen, onToggleFavorite, isTogglingFavorite }: ImageGalleryProps) {
   return (
     <div className={galleryGrid}>
-      {items.map((item) => (
-        <AnimatedImage
-          key={item.id}
-          id={item.id}
-          src={item.imageUrl || getPlaceholderForRecipe(item.id)}
-          fallback={getPlaceholderForRecipe(item.id)}
-          title={item.title}
-          isFavorite={item.isFavorite}
-          onOpen={onOpen}
-          onToggleFavorite={onToggleFavorite}
-          isTogglingFavorite={isTogglingFavorite}
-        />
+      {items.map((item, index) => (
+        <React.Fragment key={item.id}>
+          {item.heading && <h2 className="col-span-full border-t pt-5 font-serif text-2xl font-bold text-primary">{item.heading}</h2>}
+          <AnimatedImage
+            featured={index % 3 === 0}
+            duration={item.duration}
+            id={item.id}
+            src={item.imageUrl || getPlaceholderForRecipe(item.id)}
+            fallback={getPlaceholderForRecipe(item.id)}
+            title={item.title}
+            isFavorite={item.isFavorite}
+            onOpen={onOpen}
+            onToggleFavorite={onToggleFavorite}
+            isTogglingFavorite={isTogglingFavorite}
+          />
+        </React.Fragment>
       ))}
     </div>
   );
 }
 
 interface AnimatedImageProps {
+  featured: boolean;
+  duration?: string | null;
   id: string;
   src: string;
   fallback: string;
@@ -79,6 +86,8 @@ function RecipePhoto({ src, fallback }: { src: string; fallback: string }) {
 const DOUBLE_TAP_MS = 250;
 
 function AnimatedImage({
+  featured,
+  duration,
   id,
   src,
   fallback,
@@ -149,7 +158,7 @@ function AnimatedImage({
   };
 
   return (
-    <Card className="relative min-w-0 transition-[transform,box-shadow] duration-200 motion-safe:sm:hover:-translate-y-1 hover:shadow-[var(--shadow-elevated)]">
+    <article className={cn('relative min-w-0', featured && 'col-span-2')}>
       <a
         href={`/recipes/${id}`}
         onClick={handleClick}
@@ -157,7 +166,7 @@ function AnimatedImage({
         onTouchStart={prefetch}
         className="group block touch-manipulation overflow-hidden rounded-2xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
-        <AspectRatio ratio={4 / 3} className="overflow-hidden bg-muted">
+        <AspectRatio ratio={featured ? 1.65 : 1.1} className="overflow-hidden rounded-2xl bg-muted">
           <RecipePhoto key={src} src={src} fallback={fallback} />
           {isGenerating && (
             <div className="absolute inset-0 flex items-end justify-center bg-background/70 p-2" role="status">
@@ -172,10 +181,14 @@ function AnimatedImage({
             </div>
           )}
         </AspectRatio>
-        <div className="p-3">
-          <p className="line-clamp-2 min-h-10 font-serif text-base font-semibold leading-5 [overflow-wrap:anywhere]" title={title}>
+        <div className="pt-2">
+          <p className={cn('line-clamp-2 font-serif font-bold leading-tight text-primary [overflow-wrap:anywhere]',
+            featured ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl')} title={title}>
             {title}
           </p>
+          {duration && <span className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Clock3 aria-hidden="true" className="size-4" />{duration}
+          </span>}
         </div>
       </a>
       {onToggleFavorite && (
@@ -189,6 +202,6 @@ function AnimatedImage({
           />
         </div>
       )}
-    </Card>
+    </article>
   );
 }

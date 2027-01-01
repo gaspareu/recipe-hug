@@ -54,8 +54,9 @@ test.describe('PWA mobile — compte de développement', () => {
   test('Livre nomme ses filtres et permet de les effacer au clavier', async ({ page }) => {
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { level: 1, name: 'Le Livre' })).toBeVisible();
+    await page.getByRole('button', { name: 'Filtres et tri' }).click();
     await expectTouchTarget(page.getByRole('combobox', { name: 'Trier les recettes' }));
-    await expect(page.getByRole('combobox', { name: 'Trier les recettes' })).toHaveAccessibleDescription('Plus récentes');
+    await expect(page.getByRole('combobox', { name: 'Trier les recettes' })).toHaveAccessibleDescription('Découverte');
     await expectTouchTarget(page.getByRole('combobox', { name: 'Filtrer par statut' }));
     await expectTouchTarget(page.getByRole('combobox', { name: 'Filtrer par saison' }));
     await expectTouchTarget(page.getByRole('button', { name: 'Ouvrir le menu du profil' }));
