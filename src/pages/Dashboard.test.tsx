@@ -37,6 +37,27 @@ describe('Livre', () => {
     expect(screen.getByText('Ratatouille')).toBeInTheDocument();
     expect(screen.queryByText('Dîner du dimanche')).not.toBeInTheDocument();
   });
+  it('combine les envies avec la recherche et revient au début des résultats', () => {
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    vi.stubGlobal('scrollY', 800);
+    try {
+      render(<MemoryRouter initialEntries={['/dashboard?q=riz&favoris=1']}><Dashboard /></MemoryRouter>);
+      fireEvent.click(screen.getByRole('button', { name: 'Express' }));
+      expect(scroll).toHaveBeenCalledWith(0, 0);
+      expect(vi.mocked(useRecipeCards).mock.calls.at(-1)?.[0]).toMatchObject({
+        craving: 'Express', search: 'riz', favoritesOnly: true,
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Filtres et tri' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Effacer tous les filtres' }));
+      expect(vi.mocked(useRecipeCards).mock.calls.at(-1)?.[0]).toMatchObject({
+        craving: undefined, search: '', favoritesOnly: false,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      scroll.mockRestore();
+    }
+  });
+
   it.each(['dishes', 'menus'])('conserve les accès de la section %s', section => {
     render(<MemoryRouter initialEntries={['/dashboard?section=' + section]}><Dashboard /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Créer un menu' })).toHaveAttribute('href', '/compositions/new?kind=menu');

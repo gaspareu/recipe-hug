@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { FilterBar } from "./FilterBar";
@@ -29,12 +29,14 @@ describe("FilterBar", () => {
 
   it("nomme les filtres indépendamment de leur valeur", () => {
     setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Filtres et tri' }));
     expect(screen.getByRole("combobox", { name: "Filtrer par statut" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Filtrer par saison" })).toBeInTheDocument();
   });
 
   it("annonce les valeurs sélectionnées des filtres", () => {
     setup({ statusFilter: "draft", seasonFilter: "hiver" });
+    fireEvent.click(screen.getByRole('button', { name: 'Filtres et tri' }));
     expect(screen.getByRole("combobox", { name: "Filtrer par statut" })).toHaveAccessibleDescription("Brouillon");
     expect(screen.getByRole("combobox", { name: "Filtrer par saison" })).toHaveAccessibleDescription("Hiver");
   });
@@ -42,18 +44,21 @@ describe("FilterBar", () => {
   it("bascule le filtre favoris", async () => {
     const user = userEvent.setup();
     const props = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Filtres et tri' }));
     await user.click(screen.getByLabelText("Favoris uniquement"));
     expect(props.onFavoritesOnlyChange).toHaveBeenCalledWith(true);
   });
 
   it("n'affiche pas le bouton d'effacement sans filtre actif", () => {
     setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Filtres et tri' }));
     expect(screen.queryByRole("button", { name: "Effacer tous les filtres" })).not.toBeInTheDocument();
   });
 
   it("affiche et applique l'effacement de tous les filtres", async () => {
     const user = userEvent.setup();
     const props = setup({ search: "tomate" });
+    fireEvent.click(screen.getByRole('button', { name: 'Filtres et tri' }));
 
     const clear = screen.getByRole("button", { name: "Effacer tous les filtres" });
 
